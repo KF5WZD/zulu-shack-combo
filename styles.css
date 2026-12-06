@@ -1,0 +1,116 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0b1218;--panel:#14212b;--panel2:#1a2b37;--border:#2a3b48;--text:#e7eef4;--muted:#91a3b1;--green:#63dba0;--green-dark:#147d5d;--amber:#d7b56f}
+body{margin:0;background:#080e13;color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button,input,textarea,select{font:inherit}
+button{border:1px solid transparent;border-radius:10px;padding:11px 13px;background:var(--panel2);color:var(--text);font-weight:700;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+button:hover{filter:brightness(1.1)}
+button.primary{background:var(--green-dark);color:#fff}
+button.ghost{background:transparent;border-color:var(--border)}
+button.small{padding:7px 10px;font-size:12px}
+.app-shell{max-width:780px;margin:0 auto;min-height:100dvh;background:var(--bg);display:flex;flex-direction:column;border-left:1px solid #1d2b35;border-right:1px solid #1d2b35}
+.app-header{padding:18px 20px 14px;background:linear-gradient(135deg,#152733,#101820);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:3}
+.brand-block{display:inline-block}
+.brand{font-size:21px;letter-spacing:2px;font-weight:900}
+.brand-mark{color:var(--green)}
+.tagline{font-size:10px;letter-spacing:1.3px;color:var(--muted);margin-top:3px}
+.callsign-badge{position:absolute;right:20px;top:21px;font-weight:800;color:var(--green);font-size:14px}
+.status-line{display:flex;align-items:center;gap:7px;font-size:11px;color:#a6b6c1;margin-top:13px}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px #43c88a55}
+.main-content{padding:17px;flex:1;min-height:400px}
+h1,h2,h3{margin:0 0 14px}
+h2{font-size:19px}
+h3{font-size:16px}
+.subheading{color:var(--muted);font-size:12px;margin:-7px 0 14px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:13px;padding:13px;margin:0 0 10px}
+.card.clickable{cursor:pointer}
+.card.clickable:hover{border-color:#4b6b7d}
+.flex{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.stack{display:flex;flex-direction:column;gap:9px}
+.call{font-weight:800}
+.preview{font-size:13px;color:#c0cdd6;margin-top:7px;line-height:1.45}
+.muted,.tiny{color:var(--muted)}
+.muted{font-size:12px}
+.tiny{font-size:10px}
+.pill{border-radius:30px;padding:4px 8px;background:#19382f;color:#75e2a9;font-size:10px;font-weight:700}
+.compose-button{width:100%;margin-bottom:13px}
+.empty{padding:32px 12px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:12px}
+label{font-size:12px;color:#aebdc8;display:block}
+input,textarea,select{width:100%;background:#0c161d;border:1px solid #304450;color:var(--text);border-radius:9px;padding:11px;margin:5px 0 12px}
+textarea{min-height:105px;resize:vertical}
+.button-row{display:flex;gap:8px}
+.button-row>*{flex:1}
+.bottom-nav{display:flex;border-top:1px solid var(--border);background:#101920;position:sticky;bottom:0;z-index:3;padding-bottom:env(safe-area-inset-bottom)}
+.nav-button{flex:1;background:transparent;border:0;border-radius:0;color:#8295a3;padding:10px 3px;font-size:11px;font-weight:600}
+.nav-button span{display:block;font-size:17px;margin-bottom:3px}
+.nav-button.active{color:var(--green);background:#17262f}
+.app-footer{text-align:center;font-size:9px;color:#647583;padding:8px 5px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 13px}
+.tabs button{white-space:nowrap;padding:8px 12px;font-size:12px}
+.tabs button.active{background:var(--green-dark)}
+.freq{font-size:17px;font-weight:900;color:var(--green);margin-top:2px}
+.band{font-weight:700}
+.note{font-size:12px;color:#b2c1cb;line-height:1.5;margin-top:6px}
+.warning{font-size:11px;color:var(--amber);background:#2a261c;border:1px solid #51452b;padding:11px;border-radius:10px;line-height:1.5;margin:12px 0}
+.message{max-width:86%;padding:11px;border-radius:12px;margin:9px 0;font-size:13px;line-height:1.45;white-space:pre-wrap}
+.message.rx{background:#243441;margin-right:auto}
+.message.tx{background:#174a3a;margin-left:auto}
+.message-meta{font-size:10px;opacity:.65;margin-top:5px}
+.quick-button{width:100%;text-align:left;margin-bottom:8px}
+.signal-bar{height:10px;background:#263946;border-radius:8px;margin:15px 0;overflow:hidden}
+.signal-fill{height:100%;width:32%;background:var(--green);border-radius:8px}
+@media(min-width:650px){.main-content{padding:22px}.app-header{padding:20px 24px}.bottom-nav{max-width:780px}}
+@media(max-width:380px){.brand{font-size:18px}.callsign-badge{font-size:12px}.main-content{padding:12px}}
+
+/* v0.3 passwordless callsign login and deletion controls */
+.login-screen{position:fixed;inset:0;z-index:20;background:radial-gradient(ellipse at top,#1b3443,#080e13 70%);display:flex;align-items:center;justify-content:center;padding:20px}
+.login-screen.hidden{display:none}
+.login-panel{width:min(100%,440px);border:1px solid var(--border);background:#111d26;border-radius:18px;padding:24px;box-shadow:0 22px 70px #0007}
+.login-brand{font-size:25px;letter-spacing:2px;font-weight:900}
+.login-brand span{color:var(--green)}
+.login-panel .tagline{margin-bottom:23px}
+.login-panel h2{margin-bottom:8px}
+.login-panel p{color:var(--muted);font-size:13px;line-height:1.5}
+.login-panel input{font-size:16px}
+.login-panel button{width:100%;margin-top:6px}
+.delete-btn{background:#482d30;border:1px solid #714247;color:#ffb4b4}
+.message-wrap{position:relative;display:flex;flex-direction:column;margin:10px 0}
+.message-wrap.rx{align-items:flex-start}
+.message-wrap.tx{align-items:flex-end}
+.message-wrap .message{margin:0}
+.message-actions{margin-top:4px;display:flex;gap:5px}
+.message-actions button{font-size:10px;padding:5px 8px;background:#263640;color:#a8b9c5}
+.conversation-actions{display:flex;gap:8px;margin-bottom:13px}
+.conversation-actions button{flex:1}
+@media(min-width:650px){.login-panel{padding:30px}}
+.app-shell.hidden{display:none}
+
+/* v0.5.1 acoustic receiver UI */
+.hidden{display:none!important}
+.success-note{background:#14372c;border:1px solid #287a57;border-radius:10px;padding:11px;color:#b9f4d2}
+#rxMeterFill{transition:width .08s linear}
+
+/* v0.5.2 Audio RX integrated into Messages */
+.audio-rx-card{border-color:#35634f;background:linear-gradient(145deg,#142a25,#14212b)}
+.audio-rx-toggle{padding:5px 0;border:0;background:transparent}
+.audio-rx-toggle .flex{margin-bottom:5px}
+.audio-rx-controls{padding-top:10px}
+.audio-rx-card .signal-bar{margin:12px 0 8px}
+
+/* v0.5.3 favorite contacts */
+.contact-actions{margin-top:12px}
+.contact-actions button{min-width:0}
+@media(max-width:430px){.bottom-nav .nav-button{font-size:10px}.bottom-nav .nav-button span{font-size:16px}.contact-actions{gap:5px}.contact-actions button{padding:8px 6px;font-size:11px}}
+
+/* v0.6 directed-message acknowledgment */
+.ack-card{border:1px solid var(--accent,#4b91b8);margin:10px 0;padding:12px}
+
+.tx-countdown{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(5,10,14,.88);padding:20px}
+.tx-countdown-box{width:100%;max-width:320px;background:var(--panel);border:1px solid var(--green);border-radius:16px;padding:22px;text-align:center}
+.tx-countdown-label{font-size:12px;letter-spacing:2px;color:var(--muted);font-weight:800}
+.tx-countdown-number{font-size:96px;line-height:1.1;font-weight:900;color:var(--green);margin:6px 0}
+.tx-countdown-hint{font-size:12px;color:var(--amber)}
+
+/* embedded inside Zulu Shack */
+.embed .brand-block,.embed .app-footer{display:none}
+.embed .app-shell{border:0;max-width:none}
