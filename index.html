@@ -222,11 +222,12 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 <div class="card" style="padding:0;overflow:hidden"><iframe id="ft_frame" src="fieldtext/index.html?embed=1" title="Field Text" allow="microphone" style="width:100%;height:calc(100dvh - 130px);min-height:520px;border:0;display:block"></iframe></div>
 
 <div class="card" id="ac_card"><div class="row"><span class="lbl">Aircraft nearby</span><span class="dim" id="ac_src" style="font-size:12px"></span></div>
- <div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start"><select id="ac_r"><option value="25">25 nm</option><option value="50" selected>50 nm</option><option value="100">100 nm</option><option value="200">200 nm</option></select><button id="ac_go">Refresh</button><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="ac_auto" checked style="width:auto;padding:0"> Auto</label></div>
- <canvas id="ac_cv" width="360" height="360" style="width:min(100%,440px);display:block;margin:10px auto 0"></canvas>
+ <div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><select id="ac_r"><option value="25">25 nm</option><option value="50" selected>50 nm</option><option value="100">100 nm</option><option value="200">200 nm</option></select><button id="ac_go">Refresh</button><button id="ac_fit">Zoom to range</button><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="ac_auto" checked style="width:auto;padding:0"> Auto</label></div>
+ <div id="ac_mapbox" style="margin-top:8px"></div>
  <div class="dim" id="ac_n" style="font-size:13px;margin-top:6px;text-align:center"></div>
+ <div class="dim" id="ac_hint" style="font-size:12px;text-align:center;margin-top:2px"></div>
  <div id="ac_sel"></div><div id="ac_list" style="display:grid;gap:4px;margin-top:8px"></div>
- <div class="dim" style="font-size:11px;margin-top:8px"><span style="color:#8fa3bd">●</span> ground <span style="color:#7fd4a0">●</span> under 10,000 ft <span style="color:#f2c879">●</span> 10–25,000 <span style="color:#7fb2e5">●</span> above 25,000. Data from the volunteer networks <a target="_blank" rel="noopener" href="https://airplanes.live" style="color:var(--acc)">airplanes.live</a>, <a target="_blank" rel="noopener" href="https://adsb.lol" style="color:var(--acc)">adsb.lol</a> and <a target="_blank" rel="noopener" href="https://adsb.fi" style="color:var(--acc)">adsb.fi</a>. Needs internet. For fun only, never for navigation or safety.</div></div>
+ <div class="dim" style="font-size:11px;margin-top:8px"><span style="color:#8fa3bd">●</span> ground <span style="color:#7fd4a0">●</span> under 10,000 ft <span style="color:#f2c879">●</span> 10–25,000 <span style="color:#7fb2e5">●</span> above 25,000. Tap a plane on the map or in the list. Simple map with state borders, so it loads fast. Data from the volunteer networks <a target="_blank" rel="noopener" href="https://airplanes.live" style="color:var(--acc)">airplanes.live</a>, <a target="_blank" rel="noopener" href="https://adsb.lol" style="color:var(--acc)">adsb.lol</a> and <a target="_blank" rel="noopener" href="https://adsb.fi" style="color:var(--acc)">adsb.fi</a>. Needs internet. For fun only, never for navigation or safety.</div></div>
 
 <div class="card links">
  <div class="lbl" style="margin-bottom:8px">Links</div>
@@ -379,12 +380,12 @@ function mapTile(lay,z,tx,ty){var key=lay+"/"+z+"/"+tx+"/"+ty,t=MTC[key];if(t)re
  if(MTN>600){MTC={};MTN=0}MTN++;var im=new Image();t=MTC[key]={img:im,ok:false};im.onload=function(){t.ok=true;mapTileRedraw()};im.onerror=function(){};
  im.src=MTP[lay].u.replace("{z}",z).replace("{x}",tx).replace("{y}",ty);return null}
 function mapTiles(x,W,Hh,mv,k){if(typeof MTP==="undefined"||!MTP)return;var lays=[];if(D.mlb&&MTP[D.mlb])lays.push(D.mlb);if(D.mll)lays.push("lab");if(!lays.length)return;
- var R=Math.PI/180,z=Math.max(0,Math.min(8,Math.round(Math.log(W*k/256)/Math.LN2))),n=Math.pow(2,z),
+ var R=Math.PI/180,z=Math.max(0,Math.min(acOn()?11:8,Math.round(Math.log(W*k/256)/Math.LN2))),n=Math.pow(2,z),
   l1=mv.x0/W*360-180,l2=(mv.x0+W/k)/W*360-180,t1=Math.min(85.05,90-mv.y0/Hh*180),t2=Math.max(-85.05,90-(mv.y0+Hh/k)/Hh*180),
   my=function(la){return(1-Math.log(Math.tan(la*R)+1/Math.cos(la*R))/Math.PI)/2*n},
   tx1=Math.max(0,Math.floor((l1+180)/360*n)),tx2=Math.min(n-1,Math.floor((l2+180)/360*n-1e-9)),ty1=Math.max(0,Math.floor(my(t1))),ty2=Math.min(n-1,Math.floor(my(t2)-1e-9)),
   sx=function(lo){return((lo+180)/360*W-mv.x0)*k},sy=function(la){return((90-la)/180*Hh-mv.y0)*k},
-  tl=function(yf){return Math.atan(Math.sinh(Math.PI*(1-2*yf/n)))/R},S=z<3?24:z<5?12:6,zb=mapZone(D.mla);
+  tl=function(yf){return Math.atan(Math.sinh(Math.PI*(1-2*yf/n)))/R},S=z<3?24:z<5?12:6,zb=acOn()?null:mapZone(D.mla);
  if((tx2-tx1+1)*(ty2-ty1+1)>80)return;
  x.save();if(zb){x.beginPath();x.rect(sx(zb[0]),sy(zb[3]),sx(zb[1])-sx(zb[0]),sy(zb[2])-sy(zb[3]));x.clip()}
  lays.forEach(function(lay){for(var ty=ty1;ty<=ty2;ty++)for(var tx=tx1;tx<=tx2;tx++){var im=mapTile(lay,z,tx,ty);if(!im)continue;var iw=im.naturalWidth||256,d0=sx(tx/n*360-180),d1=sx((tx+1)/n*360-180);
@@ -409,7 +410,7 @@ function sunmap(){
    $("dlen").textContent=Math.floor(dm/60)+"h "+p2(dm%60)+"m"}}
  else{$("sunloc").textContent="Set a location"}
  var c=$("map"),x=c.getContext("2d"),W=c.width,Hh=c.height,i;
- var mv=MV||{x0:0,y0:0,k:1},k=mv.k;x.setTransform(1,0,0,1,0,0);x.fillStyle="#172233";x.fillRect(0,0,W,Hh);x.setTransform(k,0,0,k,-mv.x0*k,-mv.y0*k);pl(x,W,Hh,LAND||[],"#3a5a8c");pl(x,W,Hh,SEAS||[],"#172233");x.setTransform(1,0,0,1,0,0);if(typeof mapTiles==="function")mapTiles(x,W,Hh,mv,k);
+ var mv=MV||{x0:0,y0:0,k:1},k=mv.k;x.setTransform(1,0,0,1,0,0);x.fillStyle="#172233";x.fillRect(0,0,W,Hh);x.setTransform(k,0,0,k,-mv.x0*k,-mv.y0*k);pl(x,W,Hh,LAND||[],"#3a5a8c");pl(x,W,Hh,SEAS||[],"#172233");x.setTransform(1,0,0,1,0,0);if(acOn())acBorders(x,W,Hh,mv,k);else if(typeof mapTiles==="function")mapTiles(x,W,Hh,mv,k);
  var sd=Math.sin(s.dec),cd=Math.cos(s.dec),st=2;
  for(var yy=0;yy<Hh;yy+=st)for(var xx=0;xx<W;xx+=st){var la=(90-((yy+st/2)/k+mv.y0)/Hh*180)*R,lo=(((xx+st/2)/k+mv.x0)/W*360-180-slon)*R,el=Math.asin(Math.sin(la)*sd+Math.cos(la)*cd*Math.cos(lo))/R;
   if(el<0){x.fillStyle="rgba(8,14,26,"+(.62*Math.min(1,-el/14)).toFixed(2)+")";x.fillRect(xx,yy,st,st)}
@@ -417,7 +418,7 @@ function sunmap(){
  x.strokeStyle="rgba(219,229,240,.12)";x.lineWidth=1;
  var nl=k>=3?36:12,na=k>=3?18:6;for(i=1;i<nl;i++){var gx=(i*W/nl-mv.x0)*k;x.beginPath();x.moveTo(gx,0);x.lineTo(gx,Hh);x.stroke()}
  for(i=1;i<na;i++){var gy=(i*Hh/na-mv.y0)*k;x.beginPath();x.moveTo(0,gy);x.lineTo(W,gy);x.stroke()}
- if(typeof spTrace==="function")spTrace(x,W,Hh,mv,k);if(typeof spPins==="function")spPins(x,W,Hh);x.globalAlpha=1;
+ if(acOn()){acPins(x,W,Hh,mv,k)}else{if(typeof spTrace==="function")spTrace(x,W,Hh,mv,k);if(typeof spPins==="function")spPins(x,W,Hh)}x.globalAlpha=1;
  function dot(la,lo,col,rad){x.beginPath();x.arc(((lo+180)/360*W-mv.x0)*k,((90-la)/180*Hh-mv.y0)*k,rad,0,7);x.fillStyle=col;x.fill();x.strokeStyle="#fff";x.lineWidth=2;x.stroke()}
  dot(s.dec/R,slon,"#f2c879",10);if(has)dot(lat,lon,"#7fb2e5",9);
  $("mapinfo").textContent="Updated "+hm(um,1)+(k>1.01?" \u00b7 "+k.toFixed(1)+"\u00d7":"");bands()}
@@ -737,7 +738,7 @@ $("sp_add").onclick=adOpen;$("sp_a").value=String(D.spa||180);$("sp_a").onchange
 $("sp_c").onclick=function(){SP.col=SP.col==="band"?"mode":"band";D.spc=SP.col;save();spRender()};
 $("sp_list").onclick=function(e){var r=e.target.closest("[data-i]");if(!r)return;var s=SP.vis[+r.dataset.i];SP.sel=s;if(s.la!=null){D.tgt=s.la.toFixed(2)+","+s.lo.toFixed(2);save();$("bm_in").value=D.tgt;beam();gtShow(grid(s.la,s.lo));$("map_pin").textContent=s.call+" \u00b7 "+(s.f/1e6).toFixed(3)+" MHz \u00b7 "+s.mode+spHdg(s)+" \u00b7 aimed in Beam heading"}spRender()};
 (function(){var cv=$("map");cv.style.cursor="pointer";cv.insertAdjacentHTML("afterend",'<div class="dim" id="map_pin" style="font-size:13px;margin-top:6px;min-height:18px"></div>');
- cv.onclick=function(e){if(mvMoved>6||!SP||!SP.vis.length)return;var mv=MV||{x0:0,y0:0,k:1};var r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*cv.width,y=(e.clientY-r.top)/r.height*cv.height,best=null,bd=1e9;
+ cv.onclick=function(e){if(acOn()){if(mvMoved>6)return;var r0=cv.getBoundingClientRect();acMapPick((e.clientX-r0.left)/r0.width*cv.width,(e.clientY-r0.top)/r0.height*cv.height);return}if(mvMoved>6||!SP||!SP.vis.length)return;var mv=MV||{x0:0,y0:0,k:1};var r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*cv.width,y=(e.clientY-r.top)/r.height*cv.height,best=null,bd=1e9;
   SP.vis.forEach(function(s){if(s.la==null)return;var d=s._x==null?1e9:Math.hypot(s._x-x,s._y-y);if(d<bd){bd=d;best=s}});
   if(best&&bd<28){SP.sel=best;$("map_pin").textContent=best.call+" \u00b7 "+(best.f/1e6).toFixed(3)+" MHz \u00b7 "+best.mode+spHdg(best)+" \u00b7 "+best.src+(best.ref?" "+best.ref:"");spRender()}}})();
 (function(){var cv=$("map"),Pt={},d0=0,raf=0,rg={"N. America":[-170,-50,5,75],"S. America":[-85,-30,-58,14],"Europe":[-15,45,33,72],"Africa":[-20,55,-37,38],"Asia":[55,150,0,65],"Oceania":[105,180,-50,5]};
@@ -745,11 +746,11 @@ $("sp_list").onclick=function(e){var r=e.target.closest("[data-i]");if(!r)return
  function ta(){cv.style.touchAction=MV&&MV.k>1.001?"none":"pan-y"}
  function clampV(){var k=MV.k;MV.x0=Math.max(0,Math.min(cv.width-cv.width/k,MV.x0));MV.y0=Math.max(0,Math.min(cv.height-cv.height/k,MV.y0))}
  function redraw(){ta();if(raf)return;raf=requestAnimationFrame(function(){raf=0;sunmap()})}
- function zoomAt(f,sx,sy){if(!MV)MV={x0:0,y0:0,k:1};var k=MV.k,wx=sx/k+MV.x0,wy=sy/k+MV.y0,nk=Math.max(1,Math.min(16,k*f));MV.k=nk;MV.x0=wx-sx/nk;MV.y0=wy-sy/nk;clampV();if(nk<=1.001)MV=null;redraw()}
- function gotoBox(b){var W=cv.width,H=cv.height,x1=(b[0]+180)/360*W,x2=(b[1]+180)/360*W,y1=(90-b[3])/180*H,y2=(90-b[2])/180*H,k=Math.max(1,Math.min(16,Math.min(W/(x2-x1),H/(y2-y1))));MV={k:k,x0:(x1+x2)/2-W/(2*k),y0:(y1+y2)/2-H/(2*k)};clampV();redraw()}
+ function zoomAt(f,sx,sy){if(!MV)MV={x0:0,y0:0,k:1};var k=MV.k,wx=sx/k+MV.x0,wy=sy/k+MV.y0,nk=Math.max(1,Math.min(acZmax(),k*f));MV.k=nk;MV.x0=wx-sx/nk;MV.y0=wy-sy/nk;clampV();if(nk<=1.001)MV=null;redraw()}
+ function gotoBox(b){var W=cv.width,H=cv.height,x1=(b[0]+180)/360*W,x2=(b[1]+180)/360*W,y1=(90-b[3])/180*H,y2=(90-b[2])/180*H,k=Math.max(1,Math.min(acZmax(),Math.min(W/(x2-x1),H/(y2-y1))));MV={k:k,x0:(x1+x2)/2-W/(2*k),y0:(y1+y2)/2-H/(2*k)};clampV();redraw()}
  $("mz_i").onclick=function(){zoomAt(1.5,cv.width/2,cv.height/2)};$("mz_o").onclick=function(){zoomAt(1/1.5,cv.width/2,cv.height/2)};
  $("mz_r").onclick=function(){MV=null;redraw()};
- window.spFocus=function(la,lo){gotoBox([lo-35,lo+35,la-18,la+18])};
+ window.spFocus=function(la,lo){gotoBox([lo-35,lo+35,la-18,la+18])};window.acBox=gotoBox;
  window.spFit=function(s){var la=parseFloat(D.lat),lo=parseFloat(D.lon);if(!s||s.la==null)return;if(isNaN(la)||isNaN(lo))return window.spFocus(s.la,s.lo);
   var pts=gcPts(la,lo,s.la,s.lo,90),x1=1e9,x2=-1e9,y1=1e9,y2=-1e9,i;for(i=0;i<pts.length;i++){if(i&&Math.abs(pts[i][1]-pts[i-1][1])>180){MV=null;redraw();return}x1=Math.min(x1,pts[i][1]);x2=Math.max(x2,pts[i][1]);y1=Math.min(y1,pts[i][0]);y2=Math.max(y2,pts[i][0])}
   var px=Math.max(4,(x2-x1)*.16),py=Math.max(2,(y2-y1)*.16);gotoBox([x1-px,x2+px,y1-py,y2+py])};
@@ -1095,7 +1096,7 @@ function freqRef(){
   +sec("Time signals (HF)",time)+sec("Digital modes: FT8, FT4, WSPR",dig)+sec("QRP calling frequencies",qrp)+sec("VHF and UHF calling",vhf)+sec("Emergency and nets",nets)
   +note('Time signal sources: NIST, SWLing Post (May 2026), National Time Service Center (China). <a target="_blank" rel="noopener" href="https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/wwv-and-wwvh-broadcast-outages" style="color:var(--acc)">NIST WWV outage log</a>')+'</div>'}
 var TABS={ft_frame:["msg","ft"],ac_list:["air","air"],utc:["main","clock"],wx:["main","wx"],jd_d:["main","tz"],sunloc:["main","sun"],sfi:["prop","solar"],map:["prop","map"],gt_in:["prop","grid"],sp_list:["prop","spots"],bands:["more","bands"],sat_list:["sat","passes"],trk_go:["sat","trk"],s_call:["more","set"],ls_nm:["more","stn"],lg_list:["log","lgmain"],lg_st_b:["log","lgtools"]};
-function showTab(t){D.tab=t;save();if(t==="msg")ftSync();if(t==="air")acShow();$("app").dataset.t=t;glDraw();spMaybe();if(t==="log"&&typeof lgRender==="function")lgRender();document.querySelectorAll("#app .card").forEach(function(c){c.style.display=c.dataset.tab===t?"":"none"});Array.prototype.forEach.call($("tabs").children,function(b){b.classList.toggle("on",b.dataset.t===t)})}
+function showTab(t){D.tab=t;save();if(t==="msg")ftSync();if(t==="air")acShow();else acLeave();$("app").dataset.t=t;glDraw();spMaybe();if(t==="log"&&typeof lgRender==="function")lgRender();document.querySelectorAll("#app .card").forEach(function(c){c.style.display=c.dataset.tab===t?"":"none"});Array.prototype.forEach.call($("tabs").children,function(b){b.classList.toggle("on",b.dataset.t===t)})}
 Object.keys(TABS).forEach(function(id){var c=$(id).closest(".card");c.dataset.tab=TABS[id][0];if(TABS[id][1])c.dataset.k=TABS[id][1]});document.querySelector(".card.links").dataset.tab="more";document.querySelector(".card.links").dataset.k="links";document.querySelector(".card.links").insertAdjacentHTML("afterend",freqRef());$("freqref").dataset.tab="more";$("freqref").dataset.k="freq";
 $("tabs").onclick=function(e){var t=e.target.dataset.t;if(t)showTab(t)};
 if(D.gt)gtShow(D.gt);else gtDraw();radar();
@@ -1140,8 +1141,17 @@ function ftToast(call,text){var e=$("ft_t");if(!e){document.body.insertAdjacentH
  $("ft_v").onclick=function(){e.style.display="none";showTab("msg")};$("ft_l").onclick=function(){e.style.display="none";ftLog(call,text)};$("ft_x").onclick=function(){e.style.display="none"}}
 window.addEventListener("message",function(e){if(e.origin!==location.origin||!e.data)return;var m=e.data;if(m.type==="ft-rx"&&D.tab!=="msg")ftToast(m.call,m.text||"");else if(m.type==="ft-log")ftLog(m.call,"")});
 
-/* ---------- Planes tab (ADS-B, view only) ---------- */
-var AC={list:[],vis:[],sel:null,t:0,src:"",busy:false,iv:null,stale:false,fail:false};
+/* ---------- Planes tab (ADS-B, view only, drawn on the shared map) ---------- */
+var AC={list:[],vis:[],sel:null,t:0,src:"",busy:false,iv:null,stale:false,fail:false,on:false,nodes:null,ref:null,mv:null};
+var BD=null,BDS=0,BDU="https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json";
+function acTopo(t){var tf=t.transform,sc=tf?tf.scale:[1,1],tr=tf?tf.translate:[0,0],o=[];(t.arcs||[]).forEach(function(a){var x=0,y=0,p=[];a.forEach(function(q){if(tf){x+=q[0];y+=q[1]}else{x=q[0];y=q[1]}p.push(x*sc[0]+tr[0],y*sc[1]+tr[1])});o.push(Float32Array.from(p))});return o}
+function acBdLoad(){if(BD||BDS===2)return;var c=null;try{c=localStorage.getItem("hc_bd")}catch(e){}
+ if(c){try{BD=acTopo(JSON.parse(c));BDS=1;return}catch(e){}}
+ BDS=2;fetch(BDU).then(function(r){if(!r.ok)throw 1;return r.text()}).then(function(tx){BD=acTopo(JSON.parse(tx));BDS=1;try{localStorage.setItem("hc_bd",tx)}catch(e){}if(AC.on)acRender()}).catch(function(){BDS=-1;if(AC.on)acRender()})}
+function acBorders(x,W,Hh,mv,k){if(!BD)return;var U=acU();x.save();x.lineJoin="round";x.strokeStyle="rgba(219,229,240,.5)";x.lineWidth=1.1*U;
+ BD.forEach(function(a){var n=a.length,pl=0,i,X,Y;x.beginPath();for(i=0;i<n;i+=2){X=((a[i]+180)/360*W-mv.x0)*k;Y=((90-a[i+1])/180*Hh-mv.y0)*k;if(i===0||Math.abs(a[i]-pl)>180)x.moveTo(X,Y);else x.lineTo(X,Y);pl=a[i]}x.stroke()});x.restore()}
+function acOn(){return!!(AC&&AC.on)}
+function acZmax(){return acOn()?512:16}
 var ACP=["https://api.airplanes.live/v2/point/{la}/{lo}/{r}","https://api.adsb.lol/v2/point/{la}/{lo}/{r}","https://opendata.adsb.fi/api/v2/lat/{la}/lon/{lo}/dist/{r}"];
 function acRad(){return+$("ac_r").value||50}
 function acDB(la1,lo1,la2,lo2){var R=Math.PI/180,p1=la1*R,p2=la2*R,dl=(lo2-lo1)*R,dp=p2-p1,a=Math.sin(dp/2)*Math.sin(dp/2)+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)*Math.sin(dl/2);return{nm:2*3440.065*Math.asin(Math.min(1,Math.sqrt(a))),b:(Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl))/R+360)%360}}
@@ -1160,24 +1170,38 @@ function acRender(){var r=acRad(),L=AC.list.filter(function(p){return p.nm<=r}),
  $("ac_src").textContent=AC.src;
  n.textContent=AC.fail?"Couldn\u2019t reach any aircraft feed. Check your connection.":AC.stale?"Offline. Showing saved data from "+(age>90?Math.round(age/60)+" min":age+" s")+" ago.":L.length+" aircraft within "+r+" nm \u00b7 updated "+age+" s ago";
  n.style.color=AC.stale?"var(--bad)":"";
- acDraw(L,r);
+ $("ac_hint").textContent=BDS===-1?"State borders couldn\u2019t load. They need one online visit, then they\u2019re saved on this device.":"";
  var sp=null;L.forEach(function(p){if(p.hex&&p.hex===AC.sel)sp=p});
  $("ac_sel").innerHTML=sp?'<div style="border:1px solid var(--acc);border-radius:10px;padding:8px 10px;margin-top:8px"><b>'+esc(sp.cs)+'</b> <span class="dim">'+esc([sp.reg,sp.ty].filter(Boolean).join(" \u00b7 "))+'</span><div class="dim" style="font-size:13px;margin-top:4px">'+acAlt(sp)+(sp.gs!=null?" \u00b7 "+Math.round(sp.gs)+" kt":"")+(sp.tr!=null?" \u00b7 hdg "+Math.round(sp.tr)+"\u00b0":"")+(sp.vr?" \u00b7 "+(sp.vr>0?"climbing ":"descending ")+Math.abs(Math.round(sp.vr))+" fpm":"")+(sp.sq?" \u00b7 squawk "+esc(sp.sq):"")+'</div><div style="margin-top:4px">From you: <b>'+Math.round(sp.b)+"\u00b0</b> \u00b7 "+acDist(sp.nm)+'</div><button id="ac_bm" style="margin-top:6px">Set as beam target</button></div>':"";
  var bm=$("ac_bm");if(bm)bm.onclick=function(){$("bm_in").value=sp.la.toFixed(3)+","+sp.lo.toFixed(3);$("bm_go").click();bm.textContent="Beam target set (see Prop & Map)"};
- $("ac_list").innerHTML=L.slice(0,40).map(function(p,i){return'<button data-i="'+i+'" style="display:grid;grid-template-columns:1.1fr 1fr .8fr 1.2fr;gap:6px;text-align:left;padding:7px 8px;font-size:13px;'+(p.hex&&p.hex===AC.sel?"border-color:var(--acc);":"")+'"><span><span style="color:'+acCol(p)+'">\u25cf</span> <b>'+esc(p.cs)+"</b></span><span>"+acAlt(p)+"</span><span>"+(p.gs!=null?Math.round(p.gs)+" kt":"--")+"</span><span>"+acDist(p.nm)+" \u00b7 "+("00"+Math.round(p.b)%360).slice(-3)+"\u00b0</span></button>"}).join("")||'<div class="dim" style="font-size:13px">No aircraft in range.</div>'}
-function acDraw(L,r){var c=$("ac_cv"),x=c.getContext("2d"),C=180,R=160,k;x.clearRect(0,0,360,360);x.lineWidth=1;x.strokeStyle="rgba(143,163,189,.35)";x.fillStyle="rgba(143,163,189,.8)";x.font="11px sans-serif";x.textAlign="left";
- for(k=1;k<=3;k++){x.beginPath();x.arc(C,C,R*k/3,0,7);x.stroke();x.fillText(Math.round(r*k/3)+" nm",C+4,C-R*k/3+12)}
- x.beginPath();x.moveTo(C,C-R);x.lineTo(C,C+R);x.moveTo(C-R,C);x.lineTo(C+R,C);x.stroke();x.textAlign="center";x.fillText("N",C,12);x.fillText("S",C,356);x.fillText("W",8,C+4);x.fillText("E",352,C+4);
- x.beginPath();x.arc(C,C,4,0,7);x.fillStyle="#7fb2e5";x.fill();
- L.forEach(function(p,i){var d=Math.min(1,p.nm/r)*R,a=p.b*Math.PI/180;p._x=C+d*Math.sin(a);p._y=C-d*Math.cos(a);x.save();x.translate(p._x,p._y);x.fillStyle=acCol(p);
-  if(p.tr!=null&&!p.gnd){x.rotate(p.tr*Math.PI/180);x.beginPath();x.moveTo(0,-7);x.lineTo(5,6);x.lineTo(0,3);x.lineTo(-5,6);x.closePath();x.fill()}else{x.beginPath();x.arc(0,0,4,0,7);x.fill()}
-  if(p.hex&&p.hex===AC.sel){x.rotate(0);x.strokeStyle="#fff";x.lineWidth=2;x.beginPath();x.arc(0,0,11,0,7);x.stroke()}x.restore();
-  if(i<12||(p.hex&&p.hex===AC.sel)){x.fillStyle="rgba(219,229,240,.9)";x.textAlign="left";x.fillText(p.cs,p._x+9,p._y+4)}})}
+ $("ac_list").innerHTML=L.slice(0,40).map(function(p,i){return'<button data-i="'+i+'" style="display:grid;grid-template-columns:1.1fr 1fr .8fr 1.2fr;gap:6px;text-align:left;padding:7px 8px;font-size:13px;'+(p.hex&&p.hex===AC.sel?"border-color:var(--acc);":"")+'"><span><span style="color:'+acCol(p)+'">\u25cf</span> <b>'+esc(p.cs)+"</b></span><span>"+acAlt(p)+"</span><span>"+(p.gs!=null?Math.round(p.gs)+" kt":"--")+"</span><span>"+acDist(p.nm)+" \u00b7 "+("00"+Math.round(p.b)%360).slice(-3)+"\u00b0</span></button>"}).join("")||'<div class="dim" style="font-size:13px">No aircraft in range.</div>';
+ if(AC.on)sunmap()}
+function acDest(la,lo,nm,b){var R=Math.PI/180,d=nm/3440.065,l1=la*R,o1=lo*R,br=b*R,l2=Math.asin(Math.sin(l1)*Math.cos(d)+Math.cos(l1)*Math.sin(d)*Math.cos(br)),o2=o1+Math.atan2(Math.sin(br)*Math.sin(d)*Math.cos(l1),Math.cos(d)-Math.sin(l1)*Math.sin(l2));return[l2/R,((o2/R+540)%360)-180]}
+function acIcon(x,p,px,py,sc){x.save();x.translate(px,py);x.scale(sc,sc);x.lineJoin="round";x.strokeStyle="rgba(8,14,24,.95)";x.lineWidth=1.8;x.fillStyle=acCol(p);
+ if(p.gnd||p.tr==null){x.beginPath();x.arc(0,0,5,0,7);x.fill();x.stroke()}
+ else{x.rotate(p.tr*Math.PI/180);x.beginPath();[[0,-11],[1.8,-4],[10,2],[10,4],[1.8,2],[1.5,8],[4.5,10],[4.5,11.5],[0,10.5],[-4.5,11.5],[-4.5,10],[-1.5,8],[-1.8,2],[-10,4],[-10,2],[-1.8,-4]].forEach(function(q,i){i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1])});x.closePath();x.stroke();x.fill()}x.restore()}
+function acU(){var c=$("map"),w=c.getBoundingClientRect().width;return w>0?Math.max(1,Math.min(3.2,c.width/w)):1}
+function acPins(x,W,Hh,mv,k){var la=parseFloat(D.lat),lo=parseFloat(D.lon),r=acRad(),U=acU(),has=!isNaN(la)&&!isNaN(lo),i,j,
+ P=function(a,o){return[((o+180)/360*W-mv.x0)*k,((90-a)/180*Hh-mv.y0)*k]};
+ if(has){x.save();x.setLineDash([8*U,8*U]);x.lineWidth=1.6*U;x.strokeStyle="rgba(235,242,250,.7)";x.font="bold "+Math.round(12*U)+"px sans-serif";x.textAlign="center";x.textBaseline="middle";
+  for(i=1;i<=3;i++){var nm=r*i/3;x.beginPath();for(j=0;j<=72;j++){var d=acDest(la,lo,nm,j*5),c=P(d[0],d[1]);j?x.lineTo(c[0],c[1]):x.moveTo(c[0],c[1])}x.stroke();
+   var t=acDest(la,lo,nm,0),tc=P(t[0],t[1]),tx=Math.round(nm)+" nm";x.save();x.setLineDash([]);x.lineWidth=4*U;x.strokeStyle="rgba(10,16,26,.9)";x.fillStyle="#fff";x.strokeText(tx,tc[0],tc[1]-9*U);x.fillText(tx,tc[0],tc[1]-9*U);x.restore()}x.restore()}
+ var q=null;AC.vis.forEach(function(p){if(p.hex&&p.hex===AC.sel)q=p});
+ if(q&&has){var pts=gcPts(la,lo,q.la,q.lo,24);function path(){x.beginPath();pts.forEach(function(p,i){var c=P(p[0],p[1]);i?x.lineTo(c[0],c[1]):x.moveTo(c[0],c[1])})}
+  x.save();x.lineJoin="round";x.lineCap="round";x.setLineDash([]);x.strokeStyle="rgba(5,10,18,.6)";x.lineWidth=5*U;path();x.stroke();x.setLineDash([11*U,8*U]);x.strokeStyle="#fff";x.lineWidth=2.5*U;path();x.stroke();x.restore()}
+ AC.vis.forEach(function(p){var c=P(p.la,p.lo);p._x=c[0];p._y=c[1]});
+ AC.vis.slice().reverse().forEach(function(p){if(p._x<-40||p._x>W+40||p._y<-40||p._y>Hh+40)return;var sel=p.hex&&p.hex===AC.sel;if(sel){x.beginPath();x.arc(p._x,p._y,17*U,0,7);x.strokeStyle="rgba(255,255,255,.7)";x.lineWidth=2.5*U;x.stroke()}acIcon(x,p,p._x,p._y,.9*U*(sel?1.3:1))});
+ x.textAlign="left";x.textBaseline="middle";AC.vis.forEach(function(p,i){var sel=p.hex&&p.hex===AC.sel;if(!(sel||i<12||AC.vis.length<=25))return;if(p._x<-40||p._x>W+40||p._y<-40||p._y>Hh+40)return;x.font=(sel?"bold "+Math.round(15*U):Math.round(11*U))+"px sans-serif";var lx=p._x+14*U,tw=x.measureText(p.cs).width;if(lx+tw>W-4)lx=p._x-14*U-tw;x.lineWidth=4*U;x.strokeStyle="rgba(10,16,26,.95)";x.strokeText(p.cs,lx,p._y);x.fillStyle="#fff";x.fillText(p.cs,lx,p._y)})}
+function acMapPick(px,py){var best=-1,bd=26*acU();AC.vis.forEach(function(p,i){var d=Math.hypot(p._x-px,p._y-py);if(d<bd){bd=d;best=i}});if(best>=0)acPick(best)}
+function acFit(){var la=parseFloat(D.lat),lo=parseFloat(D.lon);if(isNaN(la)||isNaN(lo)||!window.acBox)return;var r=acRad()*1.3,dl=r/60,dn=r/(60*Math.max(.2,Math.cos(la*Math.PI/180)));window.acBox([lo-dn,lo+dn,la-dl,la+dl])}
+function acEnter(){if(AC.on)return;var ids=["mz","ml","map","ml_at","map_pin"],ns=ids.map(function(i){return $(i)}).filter(Boolean);if(ns.length<5)return;
+ if(!AC.nodes){ns.sort(function(a,b){return a.compareDocumentPosition(b)&4?-1:1});AC.nodes=ns;AC.ref=ns[ns.length-1].nextSibling}
+ var box=$("ac_mapbox");AC.nodes.forEach(function(n){box.appendChild(n)});$("map_pin").style.display="none";var cv=$("map"),la=parseFloat(D.lat);AC.h=cv.height;cv.height=isNaN(la)?cv.height:Math.round(cv.width/(2*Math.max(.25,Math.cos(la*Math.PI/180))));Array.prototype.forEach.call($("mz").querySelectorAll("[data-rg]"),function(b){b.style.display="none"});$("ml").style.display="none";$("ml_at").style.display="none";acBdLoad();AC.mv=MV;AC.on=true;acFit()}
+function acLeave(){if(!AC||!AC.on)return;AC.on=false;AC.nodes.forEach(function(n){AC.ref.parentNode.insertBefore(n,AC.ref)});$("map_pin").style.display="";if(AC.h)$("map").height=AC.h;Array.prototype.forEach.call($("mz").querySelectorAll("[data-rg]"),function(b){b.style.display=""});$("ml").style.display="";$("ml_at").style.display="";MV=AC.mv;sunmap()}
 function acPick(i){var p=AC.vis[i];if(!p)return;AC.sel=AC.sel===p.hex?null:p.hex;acRender()}
-function acShow(){if(Date.now()-AC.t>10000)acFetch();else acRender();clearInterval(AC.iv);AC.iv=setInterval(function(){if(D.tab==="air"&&!document.hidden&&$("ac_auto").checked)acFetch()},15000)}
-$("ac_go").onclick=acFetch;$("ac_r").onchange=function(){AC.t=0;acFetch()};
+function acShow(){acEnter();if(Date.now()-AC.t>10000)acFetch();else acRender();clearInterval(AC.iv);AC.iv=setInterval(function(){if(D.tab==="air"&&!document.hidden&&$("ac_auto").checked)acFetch()},15000)}
+$("ac_go").onclick=acFetch;$("ac_fit").onclick=acFit;$("ac_r").onchange=function(){AC.t=0;acFetch();acFit()};
 $("ac_list").onclick=function(e){var b=e.target.closest("button[data-i]");if(b)acPick(+b.dataset.i)};
-$("ac_cv").onclick=function(e){var c=$("ac_cv"),q=c.getBoundingClientRect(),f=c.width/q.width,px=(e.clientX-q.left)*f,py=(e.clientY-q.top)*f,best=-1,bd=22,i;AC.vis.forEach(function(p,i){var d=Math.hypot(p._x-px,p._y-py);if(d<bd){bd=d;best=i}});if(best>=0)acPick(best)};
 if(D.signed&&D.call&&D.lat&&D.lon)enterApp();else openGate();
 })();
 
