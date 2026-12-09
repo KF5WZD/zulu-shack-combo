@@ -87,7 +87,7 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 [data-k=set] .grid,[data-k=stn] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}[data-k=set] input,[data-k=set] select,[data-k=stn] input,[data-k=stn] select{width:100%;min-width:0}
 [data-k=bands]{order:1}[data-k=freq]{order:2}[data-k=set]{order:3}[data-k=stn]{order:4}[data-k=links]{order:5}
 </style>
-<script>var APP_VERSION="1.1.0",APP_NOTES="Planes list can be minimized, and update alerts are new.";</script>
+<script>var APP_VERSION="1.1.1",APP_NOTES="Planes now follow your saved location, and old aircraft data no longer carries over to a new one.";</script>
 </head>
 <body>
 <main id="gate" style="display:none">
@@ -1166,6 +1166,7 @@ var ACP=["https://api.airplanes.live/v2/point/{la}/{lo}/{r}","https://api.adsb.l
 function acRelay(){var r="";try{r=(localStorage.getItem("hc_relay")||"").trim()}catch(e){}return r.replace(/\/+$/,"")}
 function acWrap(u){var r=acRelay();return r?r+"/?u="+encodeURIComponent(u):u}
 function acV(){return $("ac_r").value}
+function acKey(){return acV()+"|"+(parseFloat(D.lat)||0).toFixed(2)+","+(parseFloat(D.lon)||0).toFixed(2)}
 function acRad(){var v=acV();return v==="us"?0:+v||100}
 function acSkyBox(){var la=parseFloat(D.lat),lo=parseFloat(D.lon),r=acRad();if(!r)return[24,-125,50,-66];var dl=r/60,dn=r/(60*Math.max(.2,Math.cos(la*Math.PI/180)));return[Math.max(-90,la-dl),Math.max(-180,lo-dn),Math.min(90,la+dl),Math.min(180,lo+dn)]}
 function acDB(la1,lo1,la2,lo2){var R=Math.PI/180,p1=la1*R,p2=la2*R,dl=(lo2-lo1)*R,dp=p2-p1,a=Math.sin(dp/2)*Math.sin(dp/2)+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)*Math.sin(dl/2);return{nm:2*3440.065*Math.asin(Math.min(1,Math.sqrt(a))),b:(Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl))/R+360)%360}}
@@ -1179,10 +1180,10 @@ function acTry(i,la,lo,r,done,diag){if(i>=ACP.length){done(null);return}var u=AC
  fetch(acWrap(u),{signal:c.signal}).then(function(x){clearTimeout(t);if(!x.ok){acFail(diag,nm,0,x.status);throw 0}return x.json()}).then(function(j){var l=acParse(j);setTimeout(function(){done({l:l,s:nm})},0)}).catch(function(e){clearTimeout(t);if(e!==0)acFail(diag,nm,e);acTry(i+1,la,lo,r,done,diag)})}
 function acOpenSky(done,diag){var b=acSkyBox(),u="https://opensky-network.org/api/states/all?lamin="+b[0].toFixed(3)+"&lomin="+b[1].toFixed(3)+"&lamax="+b[2].toFixed(3)+"&lomax="+b[3].toFixed(3),c=new AbortController(),t=setTimeout(function(){c.abort()},20000);
  fetch(acWrap(u),{signal:c.signal}).then(function(x){clearTimeout(t);if(x.status===429){diag.push("opensky: daily limit reached, try again later");throw 0}if(!x.ok){acFail(diag,"opensky",0,x.status);throw 0}return x.json()}).then(function(j){var l=acParseSky(j);setTimeout(function(){done({l:l,s:"opensky"})},0)}).catch(function(e){clearTimeout(t);if(e!==0)acFail(diag,"opensky",e);done(null)})}
-function acFetch(){var la=parseFloat(D.lat),lo=parseFloat(D.lon);if(isNaN(la)||isNaN(lo)){$("ac_n").textContent="Set your location in Settings first.";return}if(AC.busy)return;AC.busy=true;AC.at=Date.now();$("ac_n").textContent="Loading aircraft\u2026";var r=acRad(),diag=[];AC.nr=false;if(!acRelay()&&(!r||r>250)){AC.busy=false;AC.nr=true;AC.list=[];AC.fail=false;AC.stale=false;AC.diag=[];AC.lv=acV();AC.t=Date.now();AC.src="";acRender();return}
+function acFetch(){var la=parseFloat(D.lat),lo=parseFloat(D.lon);if(isNaN(la)||isNaN(lo)){$("ac_n").textContent="Set your location in Settings first.";return}if(AC.busy)return;AC.busy=true;AC.at=Date.now();$("ac_n").textContent="Loading aircraft\u2026";var r=acRad(),diag=[];AC.nr=false;if(!acRelay()&&(!r||r>250)){AC.busy=false;AC.nr=true;AC.list=[];AC.fail=false;AC.stale=false;AC.diag=[];AC.lv=acKey();AC.t=Date.now();AC.src="";acRender();return}
  function fin(res){AC.busy=false;AC.diag=diag;
-  if(res){AC.list=res.l;AC.t=Date.now();AC.src=res.s;AC.stale=false;AC.fail=false;AC.lv=acV();try{if(res.l.length<=1500)localStorage.setItem("hc_ac",JSON.stringify({t:AC.t,s:AC.src,l:res.l,v:AC.lv}))}catch(e){}}
-  else{var c=null;try{c=JSON.parse(localStorage.getItem("hc_ac")||"null")}catch(e){}AC.stale=true;if(AC.list.length&&AC.lv===acV()){AC.fail=false}else if(c&&c.l&&c.v===acV()){AC.list=c.l;AC.t=c.t;AC.src=c.s;AC.lv=c.v;AC.fail=false}else{AC.list=[];AC.fail=true}}
+  if(res){AC.list=res.l;AC.t=Date.now();AC.src=res.s;AC.stale=false;AC.fail=false;AC.lv=acKey();try{if(res.l.length<=1500)localStorage.setItem("hc_ac",JSON.stringify({t:AC.t,s:AC.src,l:res.l,v:AC.lv}))}catch(e){}}
+  else{var c=null;try{c=JSON.parse(localStorage.getItem("hc_ac")||"null")}catch(e){}AC.stale=true;if(AC.list.length&&AC.lv===acKey()){AC.fail=false}else if(c&&c.l&&c.v===acKey()){AC.list=c.l;AC.t=c.t;AC.src=c.s;AC.lv=c.v;AC.fail=false}else{AC.list=[];AC.fail=true}}
   acRender()}
  if(r&&r<=250)acTry(0,la.toFixed(4),lo.toFixed(4),r,function(res){if(res)fin(res);else acOpenSky(fin,diag)},diag);else acOpenSky(fin,diag)}
 function acListUI(n){$("ac_lc").textContent=n;$("ac_list").style.display=AC.lo?"grid":"none";$("ac_la").textContent=AC.lo?"\u25be":"\u25b8";$("ac_lt").setAttribute("aria-expanded",AC.lo?"true":"false")}
@@ -1221,7 +1222,7 @@ function acEnter(){if(AC.on)return;var ids=["mz","ml","map","ml_at","map_pin"],n
  var box=$("ac_mapbox");AC.nodes.forEach(function(n){box.appendChild(n)});$("map_pin").style.display="none";var cv=$("map"),la=parseFloat(D.lat);AC.h=cv.height;cv.height=isNaN(la)?cv.height:Math.round(cv.width/(2*Math.max(.25,Math.cos(la*Math.PI/180))));Array.prototype.forEach.call($("mz").querySelectorAll("[data-rg]"),function(b){b.style.display="none"});$("ml").style.display="none";$("ml_at").style.display="none";acBdLoad();AC.mv=MV;AC.on=true;acFit()}
 function acLeave(){if(!AC||!AC.on)return;AC.on=false;AC.nodes.forEach(function(n){AC.ref.parentNode.insertBefore(n,AC.ref)});$("map_pin").style.display="";if(AC.h)$("map").height=AC.h;Array.prototype.forEach.call($("mz").querySelectorAll("[data-rg]"),function(b){b.style.display=""});$("ml").style.display="";$("ml_at").style.display="";MV=AC.mv;sunmap()}
 function acPick(i){var p=AC.vis[i];if(!p)return;AC.sel=AC.sel===p.hex?null:p.hex;if(AC.sel)AC.lo=true;acRender()}
-function acShow(){acEnter();if(Date.now()-AC.at>10000)acFetch();else acRender();clearInterval(AC.iv);AC.iv=setInterval(function(){if(D.tab==="air"&&!document.hidden&&$("ac_auto").checked&&Date.now()-AC.at>=(acRad()>250||!acRad()?60000:15000))acFetch()},5000)}
+function acShow(){acEnter();if(AC.lv!==acKey()||Date.now()-AC.at>10000)acFetch();else acRender();clearInterval(AC.iv);AC.iv=setInterval(function(){if(D.tab==="air"&&!document.hidden&&$("ac_auto").checked&&Date.now()-AC.at>=(acRad()>250||!acRad()?60000:15000))acFetch()},5000)}
 $("ac_rin").value=acRelay();
 $("ac_rsave").onclick=function(){var v=$("ac_rin").value.trim().replace(/\/+$/,""),m=$("ac_rmsg");if(v&&!/^https:\/\/\S+$/.test(v)){m.textContent="The relay address should start with https://";return}try{localStorage.setItem("hc_relay",v)}catch(e){}$("ac_rin").value=v;m.textContent=v?"Saved.":"Relay removed.";AC.t=0;AC.at=0;if(D.tab==="air")acFetch()};
 $("ac_rtest").onclick=function(){var v=$("ac_rin").value.trim().replace(/\/+$/,""),m=$("ac_rmsg");if(!/^https:\/\/\S+$/.test(v)){m.textContent="Paste the relay address first (it starts with https://).";return}m.textContent="Testing\u2026";var la=(parseFloat(D.lat)||33.7).toFixed(2),lo=(parseFloat(D.lon)||-88.3).toFixed(2);
