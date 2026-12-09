@@ -1,7 +1,7 @@
 /* Zulu Shack service worker: keeps the app working with no signal.
    Pages load from the network first (so updates arrive), then fall back to the saved copy.
    Live data (weather, solar, spots, orbits) is NOT handled here; the app saves its own last values. */
-var V = "zs-v2";
+var V = "zs-v3";
 var CORE = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "fieldtext/index.html", "fieldtext/app.js", "fieldtext/styles.css"];
 var LIB = "https://cdnjs.cloudflare.com/ajax/libs/satellite.js/5.0.0/satellite.min.js";
 
@@ -27,6 +27,7 @@ self.addEventListener("fetch", function (e) {
   var r = e.request;
   if (r.method !== "GET") return;
   var u = new URL(r.url);
+  if (u.searchParams.has("chk")) return; // update checks always go straight to the network
 
   if (r.mode === "navigate" && u.pathname.indexOf("/fieldtext/") > -1) {
     e.respondWith(fetch(r).then(function (x) {

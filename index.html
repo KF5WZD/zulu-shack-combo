@@ -48,6 +48,10 @@ main{max-width:1200px;margin:0 auto;padding:14px;display:grid;gap:12px}
 #tabs button{flex:1;padding:10px 4px;font-weight:600}
 @media(max-width:640px){#tabs{overflow-x:auto;scrollbar-width:none}#tabs button{flex:1 0 auto;padding:10px 12px;white-space:nowrap}}
 #app[data-t=air]{grid-template-columns:minmax(0,1fr);max-width:820px}
+#vbar{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:0 2px -4px}
+#ver{border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:11px;color:var(--dim)}
+#ver.up{border-color:var(--acc);color:var(--acc);cursor:pointer}
+#upd{grid-column:1/-1;position:sticky;top:0;z-index:30;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:10px 12px;box-shadow:0 4px 16px rgba(0,0,0,.4)}
 #mz button{padding:4px 9px;font-size:13px}
 #app[data-t=log]{grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start}
 [data-k=lgmain]{order:1}[data-k=lgtools]{order:2}
@@ -83,6 +87,7 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 [data-k=set] .grid,[data-k=stn] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}[data-k=set] input,[data-k=set] select,[data-k=stn] input,[data-k=stn] select{width:100%;min-width:0}
 [data-k=bands]{order:1}[data-k=freq]{order:2}[data-k=set]{order:3}[data-k=stn]{order:4}[data-k=links]{order:5}
 </style>
+<script>var APP_VERSION="1.1.0",APP_NOTES="Planes list can be minimized, and update alerts are new.";</script>
 </head>
 <body>
 <main id="gate" style="display:none">
@@ -103,6 +108,8 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 </div>
 </main>
 <main id="app" style="display:none">
+<div id="vbar"><span class="lbl">Zulu Shack</span><span id="ver" title="App version"></span></div>
+<div id="upd" style="display:none"><span id="upd_t" style="flex:1;min-width:180px"></span><button id="upd_go" class="on">Update now</button><button id="upd_x">Later</button></div>
 <div id="alert" class="alert" style="display:none"></div>
 <div id="tabs"><button data-t="main">Main</button><button data-t="prop">Prop &amp; Map</button><button data-t="sat">Satellites</button><button data-t="log">Log</button><button data-t="msg">Msgs</button><button data-t="air">Planes</button><button data-t="more">More</button></div>
 <div class="card">
@@ -226,7 +233,9 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
  <div id="ac_mapbox" style="margin-top:8px"></div>
  <div class="dim" id="ac_n" style="font-size:13px;margin-top:6px;text-align:center"></div>
  <div class="dim" id="ac_hint" style="font-size:12px;text-align:center;margin-top:2px"></div>
- <div id="ac_sel"></div><div id="ac_list" style="display:grid;gap:4px;margin-top:8px"></div>
+ <div id="ac_sel"></div>
+ <button id="ac_lt" type="button" aria-expanded="true" style="display:flex;width:100%;justify-content:space-between;align-items:center;margin-top:10px;padding:8px 12px"><span>Aircraft list <b id="ac_lc">0</b></span><span id="ac_la">▾</span></button>
+ <div id="ac_list" style="display:grid;gap:4px;margin-top:8px"></div>
  <details id="ac_rdet" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Aircraft relay</summary><div class="dim" style="font-size:12px;margin:6px 0">Browsers block the free aircraft feeds when the app runs on GitHub Pages. A free Cloudflare relay fixes that. Paste its address here. It is saved on this device only.</div><div class="row" style="gap:6px;justify-content:flex-start;flex-wrap:wrap"><input id="ac_rin" data-nocaps autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url" placeholder="https://your-relay.workers.dev" style="flex:1;min-width:200px"><button id="ac_rsave">Save</button><button id="ac_rtest">Test</button></div><div class="dim" id="ac_rmsg" style="font-size:12px;margin-top:4px"></div></details>
  <div class="dim" style="font-size:11px;margin-top:8px"><span style="color:#8fa3bd">●</span> ground <span style="color:#7fd4a0">●</span> under 10,000 ft <span style="color:#f2c879">●</span> 10–25,000 <span style="color:#7fb2e5">●</span> above 25,000. Tap a plane on the map or in the list. Simple map with state borders, so it loads fast. Data from the volunteer networks <a target="_blank" rel="noopener" href="https://opensky-network.org" style="color:var(--acc)">OpenSky Network</a> (wide views), <a target="_blank" rel="noopener" href="https://airplanes.live" style="color:var(--acc)">airplanes.live</a>, <a target="_blank" rel="noopener" href="https://adsb.lol" style="color:var(--acc)">adsb.lol</a> and <a target="_blank" rel="noopener" href="https://adsb.fi" style="color:var(--acc)">adsb.fi</a>. Needs internet. For fun only, never for navigation or safety.</div></div>
 
@@ -1143,7 +1152,7 @@ function ftToast(call,text){var e=$("ft_t");if(!e){document.body.insertAdjacentH
 window.addEventListener("message",function(e){if(e.origin!==location.origin||!e.data)return;var m=e.data;if(m.type==="ft-rx"&&D.tab!=="msg")ftToast(m.call,m.text||"");else if(m.type==="ft-log")ftLog(m.call,"")});
 
 /* ---------- Planes tab (ADS-B, view only, drawn on the shared map) ---------- */
-var AC={list:[],vis:[],sel:null,t:0,src:"",busy:false,iv:null,stale:false,fail:false,on:false,nodes:null,ref:null,mv:null,at:0,diag:[],lv:"",nr:false};
+var AC={list:[],vis:[],sel:null,t:0,src:"",busy:false,iv:null,stale:false,fail:false,on:false,nodes:null,ref:null,mv:null,at:0,diag:[],lv:"",nr:false,lo:(function(){try{return localStorage.getItem("hc_aclo")!=="0"}catch(e){return true}})()};
 var BD=null,BDS=0,BDU="https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json";
 function acTopo(t){var tf=t.transform,sc=tf?tf.scale:[1,1],tr=tf?tf.translate:[0,0],o=[];(t.arcs||[]).forEach(function(a){var x=0,y=0,p=[];a.forEach(function(q){if(tf){x+=q[0];y+=q[1]}else{x=q[0];y=q[1]}p.push(x*sc[0]+tr[0],y*sc[1]+tr[1])});o.push(Float32Array.from(p))});return o}
 function acBdLoad(){if(BD||BDS===2)return;var c=null;try{c=localStorage.getItem("hc_bd")}catch(e){}
@@ -1176,6 +1185,7 @@ function acFetch(){var la=parseFloat(D.lat),lo=parseFloat(D.lon);if(isNaN(la)||i
   else{var c=null;try{c=JSON.parse(localStorage.getItem("hc_ac")||"null")}catch(e){}AC.stale=true;if(AC.list.length&&AC.lv===acV()){AC.fail=false}else if(c&&c.l&&c.v===acV()){AC.list=c.l;AC.t=c.t;AC.src=c.s;AC.lv=c.v;AC.fail=false}else{AC.list=[];AC.fail=true}}
   acRender()}
  if(r&&r<=250)acTry(0,la.toFixed(4),lo.toFixed(4),r,function(res){if(res)fin(res);else acOpenSky(fin,diag)},diag);else acOpenSky(fin,diag)}
+function acListUI(n){$("ac_lc").textContent=n;$("ac_list").style.display=AC.lo?"grid":"none";$("ac_la").textContent=AC.lo?"\u25be":"\u25b8";$("ac_lt").setAttribute("aria-expanded",AC.lo?"true":"false")}
 function acRender(){var r=acRad(),L=AC.list.filter(function(p){return!r||p.nm<=r}),n=$("ac_n"),age=Math.round((Date.now()-AC.t)/1000);AC.vis=L;
  $("ac_src").textContent=AC.fail?"":AC.src;
  n.textContent=AC.nr?"Wide views need the aircraft relay. Open \u2018Aircraft relay\u2019 below to set it up.":AC.fail?"Couldn\u2019t reach any aircraft feed.":AC.stale?"Offline. Showing saved data from "+(age>90?Math.round(age/60)+" min":age+" s")+" ago.":L.length.toLocaleString("en-US")+" aircraft "+(r?"within "+r+" nm":"across the US")+" \u00b7 updated "+age+" s ago";
@@ -1185,6 +1195,7 @@ function acRender(){var r=acRad(),L=AC.list.filter(function(p){return!r||p.nm<=r
  $("ac_sel").innerHTML=sp?'<div style="border:1px solid var(--acc);border-radius:10px;padding:8px 10px;margin-top:8px"><b>'+esc(sp.cs)+'</b> <span class="dim">'+esc([sp.reg,sp.ty].filter(Boolean).join(" \u00b7 "))+'</span><div class="dim" style="font-size:13px;margin-top:4px">'+acAlt(sp)+(sp.gs!=null?" \u00b7 "+Math.round(sp.gs)+" kt":"")+(sp.tr!=null?" \u00b7 hdg "+Math.round(sp.tr)+"\u00b0":"")+(sp.vr?" \u00b7 "+(sp.vr>0?"climbing ":"descending ")+Math.abs(Math.round(sp.vr))+" fpm":"")+(sp.sq?" \u00b7 squawk "+esc(sp.sq):"")+'</div><div style="margin-top:4px">From you: <b>'+Math.round(sp.b)+"\u00b0</b> \u00b7 "+acDist(sp.nm)+'</div><button id="ac_bm" style="margin-top:6px">Set as beam target</button></div>':"";
  var bm=$("ac_bm");if(bm)bm.onclick=function(){$("bm_in").value=sp.la.toFixed(3)+","+sp.lo.toFixed(3);$("bm_go").click();bm.textContent="Beam target set (see Prop & Map)"};
  $("ac_list").innerHTML=L.slice(0,40).map(function(p,i){return'<button data-i="'+i+'" style="display:grid;grid-template-columns:1.1fr 1fr .8fr 1.2fr;gap:6px;text-align:left;padding:7px 8px;font-size:13px;'+(p.hex&&p.hex===AC.sel?"border-color:var(--acc);":"")+'"><span><span style="color:'+acCol(p)+'">\u25cf</span> <b>'+esc(p.cs)+"</b></span><span>"+acAlt(p)+"</span><span>"+(p.gs!=null?Math.round(p.gs)+" kt":"--")+"</span><span>"+acDist(p.nm)+" \u00b7 "+("00"+Math.round(p.b)%360).slice(-3)+"\u00b0</span></button>"}).join("")||'<div class="dim" style="font-size:13px">No aircraft in range.</div>';
+ acListUI(L.length);
  if(AC.nr||(AC.fail&&!acRelay()))$("ac_rdet").open=true;
  if(AC.on)sunmap()}
 function acDest(la,lo,nm,b){var R=Math.PI/180,d=nm/3440.065,l1=la*R,o1=lo*R,br=b*R,l2=Math.asin(Math.sin(l1)*Math.cos(d)+Math.cos(l1)*Math.sin(d)*Math.cos(br)),o2=o1+Math.atan2(Math.sin(br)*Math.sin(d)*Math.cos(l1),Math.cos(d)-Math.sin(l1)*Math.sin(l2));return[l2/R,((o2/R+540)%360)-180]}
@@ -1209,12 +1220,13 @@ function acEnter(){if(AC.on)return;var ids=["mz","ml","map","ml_at","map_pin"],n
  if(!AC.nodes){ns.sort(function(a,b){return a.compareDocumentPosition(b)&4?-1:1});AC.nodes=ns;AC.ref=ns[ns.length-1].nextSibling}
  var box=$("ac_mapbox");AC.nodes.forEach(function(n){box.appendChild(n)});$("map_pin").style.display="none";var cv=$("map"),la=parseFloat(D.lat);AC.h=cv.height;cv.height=isNaN(la)?cv.height:Math.round(cv.width/(2*Math.max(.25,Math.cos(la*Math.PI/180))));Array.prototype.forEach.call($("mz").querySelectorAll("[data-rg]"),function(b){b.style.display="none"});$("ml").style.display="none";$("ml_at").style.display="none";acBdLoad();AC.mv=MV;AC.on=true;acFit()}
 function acLeave(){if(!AC||!AC.on)return;AC.on=false;AC.nodes.forEach(function(n){AC.ref.parentNode.insertBefore(n,AC.ref)});$("map_pin").style.display="";if(AC.h)$("map").height=AC.h;Array.prototype.forEach.call($("mz").querySelectorAll("[data-rg]"),function(b){b.style.display=""});$("ml").style.display="";$("ml_at").style.display="";MV=AC.mv;sunmap()}
-function acPick(i){var p=AC.vis[i];if(!p)return;AC.sel=AC.sel===p.hex?null:p.hex;acRender()}
+function acPick(i){var p=AC.vis[i];if(!p)return;AC.sel=AC.sel===p.hex?null:p.hex;if(AC.sel)AC.lo=true;acRender()}
 function acShow(){acEnter();if(Date.now()-AC.at>10000)acFetch();else acRender();clearInterval(AC.iv);AC.iv=setInterval(function(){if(D.tab==="air"&&!document.hidden&&$("ac_auto").checked&&Date.now()-AC.at>=(acRad()>250||!acRad()?60000:15000))acFetch()},5000)}
 $("ac_rin").value=acRelay();
 $("ac_rsave").onclick=function(){var v=$("ac_rin").value.trim().replace(/\/+$/,""),m=$("ac_rmsg");if(v&&!/^https:\/\/\S+$/.test(v)){m.textContent="The relay address should start with https://";return}try{localStorage.setItem("hc_relay",v)}catch(e){}$("ac_rin").value=v;m.textContent=v?"Saved.":"Relay removed.";AC.t=0;AC.at=0;if(D.tab==="air")acFetch()};
 $("ac_rtest").onclick=function(){var v=$("ac_rin").value.trim().replace(/\/+$/,""),m=$("ac_rmsg");if(!/^https:\/\/\S+$/.test(v)){m.textContent="Paste the relay address first (it starts with https://).";return}m.textContent="Testing\u2026";var la=(parseFloat(D.lat)||33.7).toFixed(2),lo=(parseFloat(D.lon)||-88.3).toFixed(2);
  fetch(v+"/?u="+encodeURIComponent("https://api.airplanes.live/v2/point/"+la+"/"+lo+"/50")).then(function(x){if(!x.ok)throw x.status;return x.json()}).then(function(j){m.textContent="Relay works. It reached airplanes.live and found "+((j.ac||j.aircraft||[]).length)+" aircraft within 50 nm of you. Press Save."}).catch(function(e){m.textContent=typeof e==="number"?"The relay answered, but with HTTP "+e+".":"Couldn\u2019t reach the relay. Check the address."})};
+$("ac_lt").onclick=function(){AC.lo=!AC.lo;try{localStorage.setItem("hc_aclo",AC.lo?"1":"0")}catch(e){}acListUI(AC.vis.length)};
 $("ac_go").onclick=acFetch;$("ac_fit").onclick=acFit;$("ac_r").onchange=function(){AC.t=0;AC.at=0;acFetch();acFit()};
 $("ac_list").onclick=function(e){var b=e.target.closest("button[data-i]");if(b)acPick(+b.dataset.i)};
 if(D.signed&&D.call&&D.lat&&D.lon)enterApp();else openGate();
@@ -1225,6 +1237,26 @@ if(D.signed&&D.call&&D.lat&&D.lon)enterApp();else openGate();
  function ok(e){return e&&e.tagName==="INPUT"&&(!e.type||e.type==="text"||e.type==="search")&&!e.readOnly&&!NO[e.id]&&e.dataset.nocaps===undefined&&!/^(numeric|decimal)$/.test(e.getAttribute("inputmode")||"")}
  document.addEventListener("focusin",function(e){if(ok(e.target))e.target.setAttribute("autocapitalize","characters")},true);
  document.addEventListener("input",function(e){var t=e.target;if(!ok(t)||e.isComposing)return;var v=t.value,u=v.toUpperCase();if(v===u)return;var a=t.selectionStart,b=t.selectionEnd;t.value=u;try{t.setSelectionRange(a,b)}catch(x){}},true)})();
+</script>
+<script>
+(function(){
+ var cur=APP_VERSION,last=0,found=null,g=function(i){return document.getElementById(i)};
+ function num(v){return String(v).split(".").map(function(x){return parseInt(x,10)||0})}
+ function newer(a,b){var x=num(a),y=num(b);for(var i=0;i<3;i++){if((y[i]||0)>(x[i]||0))return true;if((y[i]||0)<(x[i]||0))return false}return false}
+ function show(v,notes){found={v:v,n:notes};g("upd_t").textContent="Update ready: version "+v+(notes?" \u2014 "+notes:"");g("upd").style.display="";var p=g("ver");p.textContent="v"+cur+" \u00b7 update ready";p.className="up"}
+ function check(force){if(!force&&Date.now()-last<300000)return;last=Date.now();
+  fetch("index.html?chk="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
+   var m=t.match(/APP_VERSION\s*=\s*"([^"]+)"/),n=t.match(/APP_NOTES\s*=\s*"([^"]*)"/);if(m&&newer(cur,m[1]))show(m[1],n?n[1]:"")}).catch(function(){})}
+ g("ver").textContent="v"+cur;
+ g("ver").onclick=function(){if(found)g("upd").style.display=""};
+ g("upd_x").onclick=function(){g("upd").style.display="none"};
+ g("upd_go").onclick=function(){g("upd_t").textContent="Updating\u2026";var done=function(){location.reload()};
+  if(window.caches&&caches.keys)caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).then(done,done);else done()};
+ setTimeout(function(){check(true)},4000);
+ document.addEventListener("visibilitychange",function(){if(!document.hidden)check(false)});
+ window.addEventListener("online",function(){check(false)});
+ setInterval(function(){if(!document.hidden)check(true)},1800000);
+})();
 </script>
 </body>
 </html>
