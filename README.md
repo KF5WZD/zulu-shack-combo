@@ -18,7 +18,7 @@ Live site: https://kf5wzd.github.io/zulu-shack-combo/
 | `README.md` | This file. |
 
 ## Tabs
-Shown as groups: Home, Spots, Log (Logbook, Activate, Parks), Sky (Satellites, Planes), Code (Decoder, Practice), More. New users choose Simple or Everything on first sign-in; this can be changed in More > Features. Messages is greyed out until it is ready (developer preview: add `?msgs=on` to the web address).
+Shown as groups: Home, Spots, Log (Logbook, Activate, Parks), Sky (Satellites, Planes), Code (Decoder, Practice), More. New users choose Simple or Everything on first sign-in; this can be changed in More > Features. Each screen has a short help note (first visit) and a ? Help button. Messages is greyed out until it is ready (developer preview: add `?msgs=on` to the web address).
 
 ## Updating
 1. Each release lists which files changed. Upload only those, replacing the old ones.

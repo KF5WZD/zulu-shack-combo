@@ -209,8 +209,6 @@
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap">' +
     '<button id="cw_go" class="on" style="padding:10px 16px">Start listening</button>' +
     '<button id="cw_test">Self-test</button><button id="cw_clr">Clear</button><button id="cw_cp">Copy</button></div>' +
-    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><label class="dim" for="cw_dev" style="font-size:calc(13px*var(--ts,1))">Input</label>' +
-    '<select id="cw_dev" style="flex:1;min-width:0"><option value="">Default microphone / line in</option></select></div>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" style="font-size:calc(13px*var(--ts,1))">Input gain</span>' +
     '<input id="cw_gain" type="range" min="-12" max="24" step="1" style="flex:1;min-width:120px"><span id="cw_gv" class="dim" style="font-size:calc(13px*var(--ts,1));min-width:48px"></span>' +
     '<label style="font-size:calc(13px*var(--ts,1));display:flex;align-items:center;gap:4px"><input id="cw_as" type="checkbox">Start when I open this tab</label></div>' +
@@ -221,6 +219,9 @@
     '<div id="cw_mk" style="position:absolute;top:0;bottom:0;width:2px;background:#f2c879;pointer-events:none"></div>' +
     '<div class="dim" style="position:absolute;left:6px;bottom:2px;font-size:calc(11px*var(--ts,1));pointer-events:none">200 Hz</div><div class="dim" style="position:absolute;right:6px;bottom:2px;font-size:calc(11px*var(--ts,1));pointer-events:none">1400 Hz</div></div>' +
     '<div class="dim" style="font-size:calc(12px*var(--ts,1));margin-top:4px;text-align:center">Tap the waterfall on the Morse tone to lock onto it.</div>' +
+    '<details id="cw_adv" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:calc(13px*var(--ts,1))">Advanced settings (input, tone, filter, speed)</summary>' +
+    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><label class="dim" for="cw_dev" style="font-size:calc(13px*var(--ts,1))">Input</label>' +
+    '<select id="cw_dev" style="flex:1;min-width:0"><option value="">Default microphone / line in</option></select></div>' +
     '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center">' +
     '<span class="dim" style="font-size:calc(13px*var(--ts,1))">Tone</span><input id="cw_hz" type="number" inputmode="numeric" min="200" max="1400" step="5" style="width:78px"><span class="dim" style="font-size:calc(13px*var(--ts,1))">Hz</span>' +
     '<label style="font-size:calc(13px*var(--ts,1));display:flex;align-items:center;gap:4px"><input id="cw_auto" type="checkbox">Auto-tune</label>' +
@@ -229,6 +230,8 @@
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center">' +
     '<select id="cw_wa" aria-label="Speed"><option value="1">Speed: auto</option><option value="0">Speed: fixed</option></select>' +
     '<input id="cw_wpm" type="number" inputmode="numeric" min="5" max="50" style="width:64px"><span class="dim" style="font-size:calc(13px*var(--ts,1))">WPM</span>' +
+    '</details>' +
+    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center">' +
     '<span id="cw_lamp" style="width:14px;height:14px;border-radius:50%;background:#33404f;display:inline-block;margin-left:6px" title="Lights when a tone is heard"></span>' +
     '<span id="cw_rd" class="dim" style="font-size:calc(13px*var(--ts,1));min-width:92px"></span></div>' +
     '<div style="height:8px;border-radius:5px;background:var(--bg);margin-top:8px;overflow:hidden" title="Signal strength above the background noise"><div id="cw_meter" style="height:100%;width:0;background:var(--ok);transition:width .15s"></div></div>' +

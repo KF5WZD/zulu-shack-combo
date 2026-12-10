@@ -128,7 +128,8 @@ function renderCard(){
  c.innerHTML='<h2 style="margin:0 0 4px">Features</h2><div class="dim" style="color:var(--dim)">Choose what you want to see. You can change this any time.</div>'+
   '<div class="nf-pre"><button data-pre="simple">Simple<br><small>Spots and logbook</small></button><button data-pre="all">Everything<br><small>All features</small></button></div>'+
   FEATS.map(rowHTML).join("")+
-  '<h3 style="margin:14px 0 0">Text size</h3>'+tsHTML();
+  '<h3 style="margin:14px 0 0">Text size</h3>'+tsHTML()+
+  '<label class="nf-row"><input type="checkbox" data-hlp="1"'+(D.hlpOff?'':' checked')+'><span><b>Show help the first time I open each screen</b><small>A short note in plain words. The ? Help button is always there.</small></span></label>';
  bindCommon(c,true)}
 function setFeat(id,v){if(!D.feat)D.feat=JSON.parse(JSON.stringify(PRESET.all));D.feat[id]=v?1:0;save()}
 function setPreset(n){D.feat=JSON.parse(JSON.stringify(PRESET[n]));save()}
@@ -139,7 +140,7 @@ function bindCommon(root,live){
   var p=e.target.closest("[data-pre]"),s=e.target.closest("[data-ts]");
   if(p){setPreset(p.dataset.pre);if(live){renderCard();refresh()}else renderChooser()}
   else if(s){D.ts=+s.dataset.ts;save();applyTS();if(live)renderCard();else renderChooser()}};
- root.onchange=function(e){var f=e.target.dataset&&e.target.dataset.f;if(!f)return;
+ root.onchange=function(e){if(e.target.dataset&&e.target.dataset.hlp){D.hlpOff=!e.target.checked;if(e.target.checked)D.hlp={};save();return}var f=e.target.dataset&&e.target.dataset.f;if(!f)return;
   if(live){setFeat(f,e.target.checked);refresh()}else{if(!D.feat)D.feat=JSON.parse(JSON.stringify(PRESET.simple));D.feat[f]=e.target.checked?1:0}}}
 
 /* ---------- first-run chooser ---------- */
@@ -162,6 +163,41 @@ function renderChooser(){
   else if(s){D.ts=+s.dataset.ts;applyTS();renderChooser()}
   else if(g){save();o.remove();refresh()}};
  o.onchange=function(e){var f=e.target.dataset&&e.target.dataset.f;if(f){D.feat[f]=e.target.checked?1:0}}}
+
+
+/* ---------- help notes ---------- */
+var HELP={
+ main:["Home","This is your starting page. It shows the time in UTC (the time hams use in their logs), today's date, and the weather where you are. Nothing here needs setting up."],
+ prop:["Spots and maps","This shows who is on the air right now. Tap a station to see the details, and tap it again to log the contact. Below that you will find band conditions, a map of day and night, and the beam heading to point an antenna at a station."],
+ log:["Logbook","Your list of contacts. Tap Add to log a new one, or tap a contact to change it. Use Export to save a copy of your log to keep safe. Your log stays on this device."],
+ act:["Activate a park","Use this when you are operating from a park for Parks on the Air. It keeps a clock, tracks the contacts you need for a valid activation, and helps with your park log."],
+ park:["Parks near you","A list of Parks on the Air parks close to where you are. Tap one to see its details."],
+ sat:["Satellites","Shows when amateur radio satellites pass over you, and where they are right now. Times are for your location."],
+ air:["Planes","Shows aircraft flying near you, which some hams use for aircraft scatter on VHF. The list updates by itself. It needs an internet connection."],
+ cw:["Morse code decoder","Turns Morse code into text. Tap Start listening, then hold your phone near the radio speaker, or plug in a cable from the radio. The text appears in the box. If it looks wrong, open Advanced settings. Always check a callsign by ear before you log it."],
+ tr:["Morse practice","Learn and practice code. In Copy mode you listen and type what you hear. In Send mode you key with your own key and the app listens. The app adds a new letter only when you are ready. Take it a little at a time."],
+ more:["More","Settings for this app: what features you see, text size, your station information, and useful links. If something looks too crowded, turn off the features you do not use."]
+};
+var hl=document.createElement("div");hl.id="hlp";
+tabs.parentNode.insertBefore(hl,sub.nextSibling);
+var hlcss=document.createElement("style");hlcss.textContent=
+"#hlp{grid-column:1/-1;order:-1}#hlp:empty{display:none}"+
+"#hlp .hb{display:block;margin-left:auto;padding:6px 12px;border-radius:999px;font-size:calc(13px*var(--ts,1));color:var(--dim)}"+
+"#hlp .hx{background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:12px 14px;line-height:1.45}"+
+"#hlp .hx b{display:block;margin-bottom:4px;font-size:calc(17px*var(--ts,1))}"+
+"#hlp .hx button{margin-top:8px;padding:10px 18px;font-weight:700}";
+document.head.appendChild(hlcss);
+var hopen=false,hcur="";
+function renderHelp(t){
+ var H=HELP[t];if(!H){hl.innerHTML="";return}
+ if(!D.hlp)D.hlp={};
+ if(t!==hcur){hcur=t;hopen=!D.hlpOff&&!D.hlp[t]}
+ hl.innerHTML=hopen?'<div class="hx"><b>'+H[0]+'</b>'+H[1]+'<br><button data-hgot="1">Got it</button></div>':'<button class="hb" data-hq="1" aria-label="Show help for this screen">? Help</button>'}
+hl.addEventListener("click",function(e){
+ if(e.target.closest("[data-hq]")){hopen=true;renderHelp(hcur)}
+ else if(e.target.closest("[data-hgot]")){hopen=false;D.hlp[hcur]=1;save();renderHelp(hcur)}});
+var _sync=sync;sync=function(t){_sync(t);renderHelp(t)};
+NAV.sync=function(t){sync(t)};
 
 /* ---------- lifecycle ---------- */
 function entered(){if(!D.feat)openChooser();else{buildBar();Z.showTab("main")}}
