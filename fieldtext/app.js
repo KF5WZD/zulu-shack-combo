@@ -1,4 +1,4 @@
-/* Field Text v0.8 — combined build (runs standalone or embedded in Zulu Shack) */
+/* Field Text v0.9 — combined build (runs standalone or embedded in Zulu Shack) */
 (() => {
   const $ = (s, root=document) => root.querySelector(s);
   const main = $("#main");
@@ -137,7 +137,7 @@
       return `<article class="card" data-card="${escapeHtml(c.id)}"><div class="flex"><button class="ghost" data-open="${escapeHtml(c.id)}" style="text-align:left;flex:1"><span class="call">${escapeHtml(c.call)}</span><span class="tiny" style="float:right">${escapeHtml(last?.time||"")}</span><div class="preview">${escapeHtml(last?.text||"No messages yet")}</div></button><button class="delete-btn small" data-delete-chat="${escapeHtml(c.id)}" title="Delete conversation">Delete</button></div></article>`;
     }).join(""):`<div class="empty">No conversations yet.<br>Compose a message to start.</div>`}<div class="tiny" style="margin-top:12px">Demo conversations are included. Your messages and callsign save locally on this device.</div>`;
     bindAudioRxPanel();
-    $("#newMessage").onclick=compose;
+    $("#newMessage").onclick=()=>compose();
     main.querySelectorAll("[data-open]").forEach(el=>el.onclick=()=>{selectedChat=el.dataset.open;render();});
     main.querySelectorAll("[data-delete-chat]").forEach(btn=>btn.onclick=()=>{
       const id=btn.dataset.deleteChat,chat=state.chats.find(c=>c.id===id);
@@ -351,11 +351,18 @@
   }
   function renderSettings(){renderSettings0();if(EMBED){const c=$("#saveCall");if(c){const card=c.closest(".card");if(card)card.innerHTML='<b>Callsign</b><div class="note">'+escapeHtml(state.callsign)+' · change it in Zulu Shack under More → Settings.</div>';}const lo=$("#logout");if(lo)lo.remove();}}
   function renderSettings0(){
-    main.innerHTML=`<h2>Settings</h2><div class="card"><label for="callsign">Your Callsign</label><input id="callsign" maxlength="16" value="${escapeHtml(state.callsign)}"><button class="primary" id="saveCall">Save Callsign</button></div><div class="card"><div class="flex"><b>Offline-first</b><span class="pill">LOCAL STORAGE</span></div><div class="note">Calls, messages and custom quick messages are stored in this browser on this device.</div></div><div class="card"><b>App information</b><div class="note">Field Text v0.8 · Directed messages, recipient filtering and manual delivery acknowledgments over experimental acoustic 2-FSK. No encryption or radio PTT control.</div></div><button class="ghost" id="logout" style="width:100%;margin-bottom:9px">Log Out</button><button class="ghost" id="resetDemo" style="width:100%">Reset demo data</button>`;
+    main.innerHTML=`<h2>Settings</h2><div class="card"><label for="callsign">Your Callsign</label><input id="callsign" maxlength="16" value="${escapeHtml(state.callsign)}"><button class="primary" id="saveCall">Save Callsign</button></div><div class="card"><label style="display:flex;gap:10px;align-items:center;margin:0"><input type="checkbox" id="lowerCase" style="width:auto;margin:0"${state.lower?" checked":""}><span><b>Allow lowercase typing</b><span class="note" style="display:block;margin-top:2px">Off by default: everything you type is capitals, which is easier to copy on the air. Turn this on to type lowercase.</span></span></label></div><div class="card"><div class="flex"><b>Offline-first</b><span class="pill">LOCAL STORAGE</span></div><div class="note">Calls, messages and custom quick messages are stored in this browser on this device.</div></div><div class="card"><b>App information</b><div class="note">Field Text v0.9 · Directed messages, recipient filtering and manual delivery acknowledgments over experimental acoustic 2-FSK. No encryption or radio PTT control.</div></div><button class="ghost" id="logout" style="width:100%;margin-bottom:9px">Log Out</button><button class="ghost" id="resetDemo" style="width:100%">Reset demo data</button>`;
+    $("#lowerCase").onchange=e=>{state.lower=e.target.checked;saveState();setStatus(state.lower?"LOWERCASE ON":"CAPITALS ON");};
     $("#saveCall").onclick=()=>{const c=$("#callsign").value.trim().toUpperCase();if(!c)return alert("Enter a callsign.");state.callsign=c;state.loggedIn=true;saveState();render();setStatus("CALLSIGN SAVED");};
     $("#logout").onclick=()=>{state.loggedIn=false;saveState();render();};
     $("#resetDemo").onclick=()=>{if(confirm("Reset local Field Text demo data, callsign and login?")){localStorage.removeItem(storageKey);state=structuredClone(defaultState);render();setStatus("DEMO DATA RESET");}};
   }
+  /* ---- type in capitals unless the operator turns lowercase on (Settings) ---- */
+  (function(){
+    const ok=e=>e&&((e.tagName==="INPUT"&&(!e.type||e.type==="text"||e.type==="search"||e.type==="tel"))||e.tagName==="TEXTAREA")&&!e.readOnly&&e.dataset.nocaps===undefined;
+    document.addEventListener("focusin",e=>{if(!ok(e.target))return;if(state.lower)e.target.removeAttribute("autocapitalize");else e.target.setAttribute("autocapitalize","characters");},true);
+    document.addEventListener("input",e=>{const t=e.target;if(state.lower||!ok(t)||e.isComposing)return;const v=t.value,u=v.toUpperCase();if(v===u)return;const a=t.selectionStart,b=t.selectionEnd;t.value=u;try{t.setSelectionRange(a,b)}catch(x){}},true);
+  })();
   window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data)return;if(e.data.type==="zs-call"&&e.data.call){const c=String(e.data.call).toUpperCase();if(c!==state.callsign){state.callsign=c;state.loggedIn=true;saveState();render();}}});
   document.querySelectorAll(".nav-button").forEach(b=>b.onclick=()=>{page=b.dataset.page;selectedChat=null;render();});
   render();
