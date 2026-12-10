@@ -50,6 +50,7 @@ main{max-width:1200px;margin:0 auto;padding:14px;display:grid;gap:12px}
 #app[data-t=air]{grid-template-columns:minmax(0,1fr);max-width:820px}
 #app[data-t=act]{grid-template-columns:minmax(0,1fr);max-width:820px}
 #app[data-t=park]{grid-template-columns:minmax(0,1fr);max-width:820px}
+#app[data-t=cw]{grid-template-columns:minmax(0,1fr);max-width:820px}
 #av_card input,#av_card select{width:100%;min-width:0}
 #av_card .f12{font-size:12px;color:var(--dim);margin-bottom:2px}
 #vbar{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:0 2px -4px}
@@ -91,7 +92,7 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 [data-k=set] .grid,[data-k=stn] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}[data-k=set] input,[data-k=set] select,[data-k=stn] input,[data-k=stn] select{width:100%;min-width:0}
 [data-k=bands]{order:1}[data-k=freq]{order:2}[data-k=set]{order:3}[data-k=stn]{order:4}[data-k=links]{order:5}
 </style>
-<script>var APP_VERSION="1.4.0",APP_NOTES="Spot Map: search by call or frequency, distance to spot, park numbers filled from live spots, and spot age from 1 to 60 minutes.";</script>
+<script>var APP_VERSION="1.5.0",APP_NOTES="New CW tab: decode Morse code from your phone microphone or a radio audio cable, with a waterfall, automatic speed tracking, and one-tap logging of calls it hears.";</script>
 </head>
 <body>
 <main id="gate" style="display:none">
@@ -115,7 +116,7 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 <div id="vbar"><span class="lbl">Zulu Shack</span><span id="ver" title="App version"></span></div>
 <div id="upd" style="display:none"><span id="upd_t" style="flex:1;min-width:180px"></span><button id="upd_go" class="on">Update now</button><button id="upd_x">Later</button></div>
 <div id="alert" class="alert" style="display:none"></div>
-<div id="tabs"><button data-t="main">Main</button><button data-t="prop">Prop &amp; Map</button><button data-t="sat">Satellites</button><button data-t="log">Log</button><button data-t="act">Activate</button><button data-t="park">Parks</button><button data-t="msg">Msgs</button><button data-t="air">Planes</button><button data-t="more">More</button></div>
+<div id="tabs"><button data-t="main">Main</button><button data-t="prop">Prop &amp; Map</button><button data-t="sat">Satellites</button><button data-t="log">Log</button><button data-t="act">Activate</button><button data-t="park">Parks</button><button data-t="msg">Msgs</button><button data-t="cw">CW</button><button data-t="air">Planes</button><button data-t="more">More</button></div>
 <div class="card">
  <div class="row"><div><div class="lbl" style="margin-bottom:2px">Zulu Shack</div><h1 id="cs">KF5WZD</h1></div><span><button id="rd">Red mode</button> <button id="h12">24h</button></span></div>
  <div class="lbl" style="margin-top:8px">UTC</div>
@@ -273,6 +274,8 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
  </div>
  <details id="av_pd" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Past activations <span id="av_pc" class="dim"></span></summary><div id="av_past" style="display:grid;gap:6px;margin-top:8px"></div></details>
 </div>
+
+<div class="card" id="cw_card"></div>
 
 <div class="card" id="pk_card"><div class="row"><span class="lbl">POTA parks near you</span><span class="dim" id="pk_src" style="font-size:12px"></span></div>
  <div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><select id="pk_r"></select><button id="pk_go">Refresh parks</button><button id="pk_fit">Zoom to range</button></div>
@@ -1183,12 +1186,13 @@ function freqRef(){
  return'<div class="card" id="freqref"><div class="lbl">Frequency reference</div><div class="dim" style="font-size:12px;margin-top:4px">Tap a heading to open it. Dial frequencies in MHz. Verify against current band plans before transmitting.</div>'
   +sec("Time signals (HF)",time)+sec("Digital modes: FT8, FT4, WSPR",dig)+sec("QRP calling frequencies",qrp)+sec("VHF and UHF calling",vhf)+sec("Emergency and nets",nets)
   +note('Time signal sources: NIST, SWLing Post (May 2026), National Time Service Center (China). <a target="_blank" rel="noopener" href="https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/wwv-and-wwvh-broadcast-outages" style="color:var(--acc)">NIST WWV outage log</a>')+'</div>'}
-var TABS={ft_frame:["msg","ft"],pk_card:["park","park"],av_card:["act","act"],ac_list:["air","air"],utc:["main","clock"],wx:["main","wx"],jd_d:["main","tz"],sunloc:["main","sun"],sfi:["prop","solar"],map:["prop","map"],gt_in:["prop","grid"],sp_list:["prop","spots"],bands:["more","bands"],sat_list:["sat","passes"],trk_go:["sat","trk"],s_call:["more","set"],ls_nm:["more","stn"],lg_list:["log","lgmain"],lg_st_b:["log","lgtools"]};
-function showTab(t){D.tab=t;save();if(t==="msg")ftSync();if(t==="park")pkShow();else pkLeave();if(t==="air")acShow();else acLeave();if(t==="act")avShow();$("app").dataset.t=t;glDraw();spMaybe();if(t==="log"&&typeof lgRender==="function")lgRender();document.querySelectorAll("#app .card").forEach(function(c){c.style.display=c.dataset.tab===t?"":"none"});Array.prototype.forEach.call($("tabs").children,function(b){b.classList.toggle("on",b.dataset.t===t)})}
+var TABS={cw_card:["cw","cw"],ft_frame:["msg","ft"],pk_card:["park","park"],av_card:["act","act"],ac_list:["air","air"],utc:["main","clock"],wx:["main","wx"],jd_d:["main","tz"],sunloc:["main","sun"],sfi:["prop","solar"],map:["prop","map"],gt_in:["prop","grid"],sp_list:["prop","spots"],bands:["more","bands"],sat_list:["sat","passes"],trk_go:["sat","trk"],s_call:["more","set"],ls_nm:["more","stn"],lg_list:["log","lgmain"],lg_st_b:["log","lgtools"]};
+function showTab(t){D.tab=t;save();if(t!=="cw"&&window.CW&&CW.stop)CW.stop();if(t==="msg")ftSync();if(t==="park")pkShow();else pkLeave();if(t==="air")acShow();else acLeave();if(t==="act")avShow();$("app").dataset.t=t;glDraw();spMaybe();if(t==="log"&&typeof lgRender==="function")lgRender();document.querySelectorAll("#app .card").forEach(function(c){c.style.display=c.dataset.tab===t?"":"none"});Array.prototype.forEach.call($("tabs").children,function(b){b.classList.toggle("on",b.dataset.t===t)})}
 Object.keys(TABS).forEach(function(id){var c=$(id).closest(".card");c.dataset.tab=TABS[id][0];if(TABS[id][1])c.dataset.k=TABS[id][1]});document.querySelector(".card.links").dataset.tab="more";document.querySelector(".card.links").dataset.k="links";document.querySelector(".card.links").insertAdjacentHTML("afterend",freqRef());$("freqref").dataset.tab="more";$("freqref").dataset.k="freq";
 $("tabs").onclick=function(e){var t=e.target.dataset.t;if(t)showTab(t)};
 if(D.gt)gtShow(D.gt);else gtDraw();radar();
 showTab("main");trkDraw(null,null,false);
+window.ZS={D:D,save:save,$:$,esc:esc,log:function(call){lgOpen({call:call,mode:"CW",f:0});var f=$("lg_f");if(f&&(f.value==="0"||f.value==="NaN"))f.value=""}};
 function bscore(b,el){var sf=SOL.sfi==null?100:SOL.sfi,kp=SOL.kp==null?1:SOL.kp,f=Math.max(0,Math.min(1,(el+6)/12)),adj=b.m[2]*Math.max(-1.5,Math.min(1.5,(sf-100)/50)),nt=b.m[1]+adj*.4,dy=b.m[0]+adj,s=nt+(dy-nt)*f-(kp>=5?1:kp>=4?.5:0);return Math.max(0,Math.min(1,(s+.3)/2.6))}
 var RS=[[0,10,12,16],[.14,230,40,40],[.3,255,140,30],[.45,255,225,50],[.6,40,210,80],[.75,50,120,255],[.88,85,55,215],[1,176,90,255]];
 function ramp(v){for(var i=1;i<RS.length;i++)if(v<=RS[i][0]){var a=RS[i-1],b=RS[i],f=(v-a[0])/(b[0]-a[0]);return"rgb("+Math.round(a[1]+(b[1]-a[1])*f)+","+Math.round(a[2]+(b[2]-a[2])*f)+","+Math.round(a[3]+(b[3]-a[3])*f)+")"}return"rgb(176,90,255)"}
@@ -1465,6 +1469,7 @@ if(D.signed&&D.call&&D.lat&&D.lon)enterApp();else openGate();
  document.addEventListener("focusin",function(e){if(ok(e.target))e.target.setAttribute("autocapitalize","characters")},true);
  document.addEventListener("input",function(e){var t=e.target;if(!ok(t)||e.isComposing)return;var v=t.value,u=v.toUpperCase();if(v===u)return;var a=t.selectionStart,b=t.selectionEnd;t.value=u;try{t.setSelectionRange(a,b)}catch(x){}},true)})();
 </script>
+<script src="cw.js?v=1.5.0"></script>
 <script>
 (function(){
  var cur=APP_VERSION,last=0,found=null,g=function(i){return document.getElementById(i)};
