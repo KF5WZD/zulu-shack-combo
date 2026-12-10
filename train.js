@@ -9,7 +9,7 @@
   var $ = Z.$, D = Z.D, esc = Z.esc, Dec = CWm.Dec, REV = CWm.REV;
   var C = D.cw = D.cw || {};
   var T = D.tr = D.tr || {};
-  var defs = { m: "copy", k: "groups", lv: 4, n: 10, w: 18, e: 10, p: 650, sk: "chars", sa: "1", sw: 12, st: {} };
+  var defs = { vm: "after", co: false, m: "copy", k: "groups", lv: 4, n: 10, w: 18, e: 10, p: 650, sk: "chars", sa: "1", sw: 12, st: {} };
   Object.keys(defs).forEach(function (k) { if (T[k] == null) T[k] = defs[k]; });
   if (C.gain == null) C.gain = 0;
 
@@ -47,19 +47,22 @@
     if (o.eff && o.eff < o.wpm) ta = (60 * o.wpm - 37.2 * o.eff) / (o.wpm * o.eff);
     var cg = ta ? 3 * ta / 19 : 3 * dit, wg = ta ? 7 * ta / 19 : 7 * dit;
     osc.frequency.value = o.pitch; g.gain.setValueAtTime(0, t0);
+    var chars = [], cs, el, es;
     for (i = 0; i < text.length; i++) {
       c = text[i]; if (c === " ") continue;
       p = REV[c]; if (!p) continue;
+      cs = t; el = [];
       for (j = 0; j < p.length; j++) {
-        w = (p[j] === "." ? 1 : 3) * dit;
+        w = (p[j] === "." ? 1 : 3) * dit; es = t;
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + ramp);
         g.gain.setValueAtTime(vol, t + w - ramp); g.gain.linearRampToValueAtTime(0, t + w);
-        t += w + (j < p.length - 1 ? dit : 0);
+        el.push({ s: es, e: es + w }); t += w + (j < p.length - 1 ? dit : 0);
       }
+      chars.push({ c: c, p: p, s: cs, e: el[el.length - 1].e, el: el, sp: text[i + 1] === " " });
       t += text[i + 1] === " " ? wg : cg;
     }
     osc.connect(g); g.connect(dest); osc.start(t0); osc.stop(t + 0.2);
-    return { end: t, osc: osc, gain: g };
+    return { end: t, osc: osc, gain: g, chars: chars };
   }
 
   /* ---------- comparison ---------- */
@@ -110,6 +113,13 @@
     '<label class="dim" style="font-size:13px" for="tr_e">Overall speed</label><select id="tr_e">' + opts(range(5, 35, 1), T.e) + '</select><span class="dim" style="font-size:13px">WPM</span>' +
     '<label class="dim" style="font-size:13px" for="tr_p">Pitch</label><input id="tr_p" type="number" inputmode="numeric" min="300" max="1000" step="10" value="' + T.p + '" style="width:74px"><span class="dim" style="font-size:13px">Hz</span></div>' +
     '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><button id="tr_play" class="on" ' + BTN + '>Play</button><button id="tr_rep">Replay</button><button id="tr_stop">Stop</button></div>' +
+    '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" style="font-size:13px" for="tr_vm">Show letters</label><select id="tr_vm"><option value="after">After each sound</option><option value="during">While it plays</option><option value="off">Hidden</option></select></div>' +
+    '<div id="tr_np" style="position:relative;margin-top:8px;text-align:center;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 32px;min-height:120px">' +
+    '<span id="tr_nlamp" style="position:absolute;top:10px;right:10px;width:14px;height:14px;border-radius:50%;background:#33404f" title="Lights with each dit and dah"></span>' +
+    '<div id="tr_npl" style="font-size:46px;font-weight:700;line-height:56px;min-height:56px"></div>' +
+    '<div id="tr_npp" style="min-height:26px;display:flex;justify-content:center;align-items:center;gap:7px"></div>' +
+    '<div id="tr_npt" class="dim" style="font-size:14px;letter-spacing:2px;min-height:20px;margin-top:6px;word-break:break-all"></div></div>' +
+    '<details id="tr_cd" style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Character chart</summary><div class="dim" style="font-size:12px;margin:6px 0">Tap a character to hear it. Border colors show your accuracy: green 90% or better, yellow 70 to 89, red below 70. Dim characters are not learned yet.</div><div id="tr_chart" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px"></div></details>' +
     '<textarea id="tr_ans" rows="4" placeholder="Type what you hear" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" style="width:100%;margin-top:10px;box-sizing:border-box;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px;text-transform:uppercase;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px"></textarea>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><button id="tr_chk" ' + BTN + '>Check</button><button id="tr_nx">Next</button></div>' +
     '<div id="tr_res" style="margin-top:10px"></div><div id="tr_tc" style="margin-top:10px"></div></div>' +
@@ -125,6 +135,7 @@
     '<select id="tr_sa" aria-label="Speed"><option value="1">Speed: auto</option><option value="0">Speed: fixed</option></select><input id="tr_sw" type="number" inputmode="numeric" min="5" max="40" value="' + T.sw + '" style="width:60px;display:none"></div>' +
     '<div class="dim" style="font-size:12px;margin-top:10px">SEND THIS</div><div id="tr_tgt" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:22px;letter-spacing:1px;min-height:30px;word-break:break-word"></div>' +
     '<div class="dim" style="font-size:12px;margin-top:10px">WHAT THE APP HEARD</div><div id="tr_dec" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:20px;min-height:60px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;white-space:pre-wrap;word-break:break-word"></div>' +
+    '<div class="dim" style="font-size:12px;margin-top:10px">YOUR KEYING (top row: key down, bottom row: key up)</div><canvas id="tr_scope" width="600" height="110" style="display:block;width:100%;height:110px;margin-top:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px"></canvas><div class="dim" style="font-size:12px;margin-top:4px">Each bar is one dit, dah or pause, drawn to scale. The outline shows the ideal length. Green is close, yellow is a little off, red is well off.</div>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><button id="tr_sc" ' + BTN + '>Check</button><button id="tr_sn">New text</button><button id="tr_scl">Clear</button></div>' +
     '<div id="tr_sr" style="margin-top:10px"></div></div>' +
     '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:13px">How this works</summary><div class="dim" style="font-size:12px;margin:6px 0;line-height:1.5">' +
@@ -147,22 +158,65 @@
   /* ---------- copy practice ---------- */
   var pctx = null, pnode = null, pTimer = 0, cur = null;
   function learnedLine() { $("tr_lrn").textContent = "Learned: " + learned().split("").join(" "); }
+  var npRaf = 0, npLast = -2, pview = "after", cells = {}, npOn = null;
+  function patSpans(p, state) {
+    return p.split("").map(function (e, i) {
+      var st = state(i), col = st === 2 ? "var(--utc)" : st === 1 ? "var(--acc)" : "var(--line)";
+      return '<span style="display:inline-block;height:12px;width:' + (e === "." ? 12 : 36) + 'px;border-radius:6px;background:' + col + '"></span>';
+    }).join("");
+  }
+  function npIdle() { $("tr_npl").textContent = ""; $("tr_npp").innerHTML = ""; $("tr_npt").textContent = ""; $("tr_npl").innerHTML = '<span class="dim" style="font-size:14px;font-weight:400;line-height:20px;display:block">Press Play, or tap a character in the chart to hear it.</span>'; }
+  function npShow() { $("tr_np").style.display = T.vm === "off" ? "none" : ""; }
+  function npLoop() {
+    if (!pctx || !pnode) return;
+    var now = pctx.currentTime, ch = pnode.chars, i, cu = -1, dn = -1, tone = false, show;
+    for (i = 0; i < ch.length; i++) { if (ch[i].s <= now) cu = i; if (ch[i].e <= now) dn = i; }
+    if (cu >= 0) for (i = 0; i < ch[cu].el.length; i++) if (ch[cu].el[i].s <= now && now < ch[cu].el[i].e) tone = true;
+    $("tr_nlamp").style.background = tone ? "var(--utc)" : "#33404f";
+    show = pview === "during" ? cu : pview === "after" ? dn : -1;
+    if (pview !== "off") {
+      if (show >= 0) {
+        var c = ch[show], st = function (k) { return pview === "after" || now >= c.el[k].e ? 1 : (now >= c.el[k].s ? 2 : 0); };
+        if (show !== npLast) { $("tr_npl").textContent = c.c; npLast = show; }
+        $("tr_npp").innerHTML = patSpans(c.p, st);
+        var tr = "", k; for (k = Math.max(0, (pview === "after" ? dn : cu) - 11); k <= (pview === "after" ? dn : cu); k++) tr += ch[k].c + (ch[k].sp ? "  " : " ");
+        $("tr_npt").textContent = tr;
+      } else if (npLast !== -1) { $("tr_npl").textContent = ""; $("tr_npp").innerHTML = ""; $("tr_npt").textContent = ""; npLast = -1; }
+    }
+    var hc = cu >= 0 && now < ch[cu].e + 0.15 ? ch[cu].c : null;
+    if (hc !== npOn) { if (npOn && cells[npOn]) cells[npOn].style.background = ""; if (hc && cells[hc]) cells[hc].style.background = "var(--line)"; npOn = hc; }
+    npRaf = requestAnimationFrame(npLoop);
+  }
   function stopPlay() {
+    cancelAnimationFrame(npRaf); $("tr_nlamp").style.background = "#33404f"; if (npOn && cells[npOn]) cells[npOn].style.background = ""; npOn = null;
     clearTimeout(pTimer);
     if (pnode) { try { pnode.osc.stop(); } catch (e) {} try { pnode.gain.gain.cancelScheduledValues(0); pnode.gain.gain.value = 0; } catch (e) {} pnode = null; }
     if (pctx) { try { pctx.close(); } catch (e) {} pctx = null; }
     $("tr_play").textContent = "Play";
   }
-  function playText(text) {
-    stopPlay();
+  function playText(text, force) {
+    stopPlay(); pview = force || T.vm; $("tr_np").style.display = pview === "off" ? "none" : ""; npLast = -2;
     var AC = window.AudioContext || window.webkitAudioContext; pctx = new AC();
     if (pctx.state === "suspended") pctx.resume();
     var o = { wpm: T.w, eff: Math.min(T.e, T.w), pitch: T.p, vol: 0.5 };
     pnode = schedule(pctx, pctx.destination, text, o, pctx.currentTime + 0.5);
-    status("Listening. Type what you hear.");
+    status("Listening. Type what you hear."); if (pview !== "off") { $("tr_npl").textContent = ""; $("tr_npp").innerHTML = ""; $("tr_npt").textContent = ""; npRaf = requestAnimationFrame(npLoop); }
     var ms = (pnode.end - pctx.currentTime) * 1000 + 300;
     pTimer = setTimeout(function () { stopPlay(); status("Done. Press Check when you are ready."); }, ms);
   }
+  function renderChart() {
+    var S = T.st || {}, lv = clamp(T.lv, 2, KOCH.length), h = "";
+    KOCH.split("").forEach(function (c, i) {
+      var s = S[c], col = "var(--line)";
+      if (s && s.n >= 3) { var a = 1 - s.m / s.n; col = a >= 0.9 ? "var(--ok)" : a >= 0.7 ? "#e3b341" : "var(--bad)"; }
+      h += '<button data-c="' + esc(c) + '" style="padding:6px 2px;border:2px solid ' + col + ';opacity:' + (i < lv ? 1 : 0.4) + ';display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-size:20px;font-weight:700">' + esc(c) + '</span><span class="dim" style="font-size:14px;letter-spacing:1px">' + REV[c].replace(/\./g, "\u00b7").replace(/-/g, "\u2013") + '</span></button>';
+    });
+    var ch = $("tr_chart"); ch.innerHTML = h; cells = {}; [].forEach.call(ch.children, function (b) { cells[b.dataset.c] = b; });
+  }
+  $("tr_chart").onclick = function (e) { var b = e.target.closest ? e.target.closest("button") : null; if (b && b.dataset.c) { playText(b.dataset.c, "during"); $("tr_play").textContent = "Pause"; status("Playing " + b.dataset.c); } };
+  $("tr_cd").open = !!T.co; $("tr_cd").ontoggle = function () { T.co = this.open; save(); };
+  $("tr_vm").value = T.vm; $("tr_vm").onchange = function () { T.vm = this.value; save(); npShow(); if (!pctx) npIdle(); };
+  function intro(c) { playText(c + " " + c + " " + c, "during"); $("tr_play").textContent = "Pause"; status("New character: " + c); }
   function newItem() {
     cur = { text: makeText(T.k, T.n), scored: false };
     $("tr_ans").value = ""; $("tr_res").innerHTML = ""; return cur;
@@ -172,13 +226,13 @@
   $("tr_stop").onclick = function () { stopPlay(); status("Stopped"); };
   $("tr_nx").onclick = function () { stopPlay(); newItem(); playText(cur.text); $("tr_play").textContent = "Pause"; $("tr_ans").focus(); };
   ["k", "lv", "n", "w", "e"].forEach(function (k) {
-    var el = $("tr_" + (k === "k" ? "ck" : k)); el.onchange = function () { T[k] = k === "k" ? this.value : +this.value; if (k === "w" && T.e > T.w) { T.e = T.w; $("tr_e").value = T.e; } save(); if (k === "lv") learnedLine(); if (k === "k" || k === "lv" || k === "n") { cur = null; } };
+    var el = $("tr_" + (k === "k" ? "ck" : k)); el.onchange = function () { T[k] = k === "k" ? this.value : +this.value; if (k === "w" && T.e > T.w) { T.e = T.w; $("tr_e").value = T.e; } save(); if (k === "lv") { learnedLine(); renderChart(); } if (k === "k" || k === "lv" || k === "n") { cur = null; } };
   });
   $("tr_p").onchange = function () { T.p = clamp(parseFloat(this.value) || 650, 300, 1000); this.value = T.p; save(); };
   function trouble() {
     var S = T.st || {}, rows = Object.keys(S).filter(function (c) { return S[c].n >= 3 && S[c].m / S[c].n > 0.2; }).sort(function (a, b) { return S[b].m / S[b].n - S[a].m / S[a].n; }).slice(0, 8);
     $("tr_tc").innerHTML = rows.length ? '<div class="dim" style="font-size:12px">TROUBLE CHARACTERS</div><div style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;margin-top:4px">' + rows.map(function (c) { return esc(c) + ' <span class="dim" style="font-size:12px">' + Math.round(100 * (1 - S[c].m / S[c].n)) + '%</span>'; }).join("&nbsp;&nbsp; ") + '</div><button id="tr_rst" style="margin-top:6px;padding:4px 10px">Reset scores</button>' : "";
-    var b = $("tr_rst"); if (b) b.onclick = function () { T.st = {}; save(); trouble(); };
+    var b = $("tr_rst"); if (b) b.onclick = function () { T.st = {}; save(); trouble(); renderChart(); };
   }
   $("tr_chk").onclick = function () {
     if (!cur) { status("Press Play first."); return; }
@@ -192,8 +246,8 @@
     var msg = Math.round(acc * 100) + "% correct (" + a.ok + " of " + n + " characters)";
     var more = acc >= 0.9 && T.k === "groups" && T.lv < KOCH.length ? ' <button id="tr_up" style="padding:4px 10px;margin-left:6px">Add the next character</button>' : "";
     $("tr_res").innerHTML = '<div style="font-weight:600">' + msg + more + '</div><div class="dim" style="font-size:12px;margin-top:8px">WHAT WAS SENT</div><div style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px;word-break:break-word">' + showAlign(a, cur.text) + '</div>';
-    var up = $("tr_up"); if (up) up.onclick = function () { T.lv++; $("tr_lv").value = T.lv; save(); learnedLine(); cur = null; $("tr_res").innerHTML = '<div class="dim">Added <b>' + esc(KOCH[T.lv - 1]) + '</b>. Press Play for a new set.</div>'; };
-    trouble(); status("");
+    var up = $("tr_up"); if (up) up.onclick = function () { T.lv++; $("tr_lv").value = T.lv; save(); learnedLine(); cur = null; $("tr_res").innerHTML = '<div class="dim">Added <b>' + esc(KOCH[T.lv - 1]) + '</b>. Listen to it a few times, then press Play for a new set.</div>'; renderChart(); intro(KOCH[T.lv - 1]); };
+    trouble(); renderChart(); status("");
   };
 
   /* ---------- send practice ---------- */
@@ -215,7 +269,29 @@
     $("tr_tgt").textContent = target || "Key anything you like.";
     clearAttempt();
   }
+  var tl = [];
+  function drawScope() {
+    var cv = $("tr_scope"), g = cv.getContext("2d"), W = cv.width, H = cv.height, i, total = 0, x, sk = 0, d, ideal, r, col, y;
+    g.clearRect(0, 0, W, H);
+    if (!tl.length) { g.fillStyle = "#8fa3bd"; g.font = "14px sans-serif"; g.fillText("Key a few letters to see your timing here.", 12, H / 2 + 5); return; }
+    tl.forEach(function (s) { total += s.d; });
+    var view = Math.max(3000, Math.min(total, 14000)), scale = (W - 8) / view; sk = Math.max(0, total - view);
+    var thr = dec ? dec.thr : 150, dits = marks.filter(function (m) { return m < thr; }), unit = dits.length >= 2 ? med(dits) : (dec ? dec.dit : 80), wthr = Math.max(5.5 * unit, 0);
+    var acc = 0;
+    function color(rt) { return rt >= 0.75 && rt <= 1.3 ? "#7fd4a0" : rt >= 0.55 && rt <= 1.6 ? "#e3b341" : "#e58a8a"; }
+    g.strokeStyle = "rgba(143,163,189,.35)"; g.lineWidth = 1; g.beginPath(); g.moveTo(0, 54.5); g.lineTo(W, 54.5); g.stroke();
+    for (i = 0; i < tl.length; i++) {
+      d = tl[i].d; x = (acc - sk) * scale + 4; acc += d;
+      if (x + d * scale < 0) continue;
+      if (tl[i].t === "m") { ideal = (d >= thr ? 3 : 1) * unit; y = 12; r = d / ideal; }
+      else { ideal = d < 2 * unit ? unit : d < wthr ? 3 * unit : 7 * unit; y = 62; r = d / ideal; }
+      col = color(r);
+      g.fillStyle = col; g.globalAlpha = tl[i].t === "m" ? 1 : 0.8; g.fillRect(x, y, Math.max(2, d * scale), tl[i].t === "m" ? 34 : 24); g.globalAlpha = 1;
+      g.strokeStyle = "rgba(230,237,245,.75)"; g.lineWidth = 1; g.setLineDash([3, 2]); g.strokeRect(x + 0.5, y - 3 + 0.5, Math.max(2, ideal * scale), (tl[i].t === "m" ? 34 : 24) + 6); g.setLineDash([]);
+    }
+  }
   function clearAttempt() {
+    tl = []; drawScope();
     decArr = []; marks = []; gaps = []; checked = false; $("tr_dec").textContent = ""; $("tr_sr").innerHTML = "";
     if (dec) dec.forget();
   }
@@ -229,6 +305,7 @@
     if (checked) return;
     lastKey = performance.now();
     if (t === "m") marks.push(d); else if (marks.length) gaps.push(d);
+    if (t === "m" || marks.length) { tl.push({ t: t, d: d }); drawScope(); }
   }
   function buildSend() {
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -368,7 +445,7 @@
   /* ---------- init ---------- */
   $("tr_gain").value = C.gain; $("tr_gv").textContent = (C.gain > 0 ? "+" : "") + C.gain + " dB";
   $("tr_sa").value = T.sa; $("tr_sw").style.display = T.sa === "1" ? "none" : "";
-  learnedLine(); trouble(); setMode(T.m);
+  learnedLine(); trouble(); renderChart(); npShow(); npIdle(); drawScope(); setMode(T.m);
   newTarget();
 
   window.TR = {
