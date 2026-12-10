@@ -92,7 +92,7 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 [data-k=set] .grid,[data-k=stn] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}[data-k=set] input,[data-k=set] select,[data-k=stn] input,[data-k=stn] select{width:100%;min-width:0}
 [data-k=bands]{order:1}[data-k=freq]{order:2}[data-k=set]{order:3}[data-k=stn]{order:4}[data-k=links]{order:5}
 </style>
-<script>var APP_VERSION="1.8.0",APP_NOTES="Easier to use: related tabs are grouped, the tab bar sits at the bottom of your phone, and a Features choice lets you start Simple or turn on everything. Text size can be made larger in More.";</script>
+<script>var APP_VERSION="1.8.1",APP_NOTES="Planes now work without any setup. The aircraft relay is built in.";</script>
 </head>
 <body>
 <main id="gate" style="display:none">
@@ -1246,7 +1246,8 @@ function acBorders(x,W,Hh,mv,k){if(!BD)return;var U=acU();x.save();x.lineJoin="r
 function acOn(){return!!(AC&&AC.on)}
 function acZmax(){return acOn()||pkOn()?512:16}
 var ACP=["https://api.airplanes.live/v2/point/{la}/{lo}/{r}","https://api.adsb.lol/v2/point/{la}/{lo}/{r}","https://opendata.adsb.fi/api/v2/lat/{la}/lon/{lo}/dist/{r}"];
-function acRelay(){var r="";try{r=(localStorage.getItem("hc_relay")||"").trim()}catch(e){}return r.replace(/\/+$/,"")}
+var DEFAULT_RELAY="https://zulu-aircraft.9tsw9rwfc2.workers.dev";/* paste your Cloudflare relay address between the quotes */
+function acRelay(){var r="";try{r=(localStorage.getItem("hc_relay")||"").trim()}catch(e){}return(r||DEFAULT_RELAY).replace(/\/+$/,"")}
 function acWrap(u){var r=acRelay();return r?r+"/?u="+encodeURIComponent(u):u}
 function acV(){return $("ac_r").value}
 function acKey(){return acV()+"|"+(parseFloat(D.lat)||0).toFixed(2)+","+(parseFloat(D.lon)||0).toFixed(2)}
@@ -1470,9 +1471,9 @@ if(D.signed&&D.call&&D.lat&&D.lon)enterApp();else openGate();
  document.addEventListener("focusin",function(e){if(ok(e.target))e.target.setAttribute("autocapitalize","characters")},true);
  document.addEventListener("input",function(e){var t=e.target;if(!ok(t)||e.isComposing)return;var v=t.value,u=v.toUpperCase();if(v===u)return;var a=t.selectionStart,b=t.selectionEnd;t.value=u;try{t.setSelectionRange(a,b)}catch(x){}},true)})();
 </script>
-<script src="cw.js?v=1.8.0"></script>
-<script src="train.js?v=1.8.0"></script>
-<script src="nav.js?v=1.8.0"></script>
+<script src="cw.js?v=1.8.1"></script>
+<script src="train.js?v=1.8.1"></script>
+<script src="nav.js?v=1.8.1"></script>
 <script>
 (function(){
  var cur=APP_VERSION,last=0,found=null,g=function(i){return document.getElementById(i)};
