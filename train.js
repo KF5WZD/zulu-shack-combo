@@ -88,7 +88,7 @@
     }
     if (text) { String(text).toUpperCase().split("").forEach(function (c) { if (/\s/.test(c)) h += " "; else if (a.res[k]) h += cell(a.res[k++]); }); while (k < a.res.length) h += cell(a.res[k++]); }
     else h = a.res.map(cell).join("");
-    if (a.extra.length) h += ' <span class="dim" style="font-size:13px">extra: ' + esc(a.extra.join("")) + '</span>';
+    if (a.extra.length) h += ' <span class="dim" style="font-size:calc(13px*var(--ts,1))">extra: ' + esc(a.extra.join("")) + '</span>';
     return h;
   }
   function norm(s) { return String(s).toUpperCase().replace(/\s+/g, ""); }
@@ -99,46 +99,46 @@
   var range = function (a, b, st) { var r = []; for (var i = a; i <= b; i += st) r.push(i); return r; };
   var BTN = 'style="padding:10px 16px"';
   card.innerHTML =
-    '<div class="row"><span class="lbl">Morse trainer</span><span class="dim" id="tr_st" style="font-size:12px"></span></div>' +
+    '<div class="row"><span class="lbl">Morse trainer</span><span class="dim" id="tr_st" style="font-size:calc(12px*var(--ts,1))"></span></div>' +
     '<div class="row" style="gap:8px;justify-content:flex-start;margin-top:8px"><button id="tr_mc" ' + BTN + '>Copy (listen)</button><button id="tr_ms" ' + BTN + '>Send (straight key)</button></div>' +
     /* copy panel */
     '<div id="tr_pc">' +
     '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center">' +
     '<select id="tr_ck" aria-label="What to practice">' + opts([["groups", "Random characters"], ["words", "Words (needs more characters)"], ["calls", "Callsigns"], ["qso", "QSO phrases"]], T.k, function (x) { return x; }) + '</select>' +
-    '<label class="dim" style="font-size:13px" for="tr_lv">Characters</label><select id="tr_lv">' + opts(range(2, KOCH.length, 1), T.lv) + '</select>' +
-    '<label class="dim" style="font-size:13px" for="tr_n">Length</label><select id="tr_n">' + opts([5, 10, 15, 20, 30], T.n) + '</select></div>' +
-    '<div id="tr_lrn" class="dim" style="font-size:13px;margin-top:6px;letter-spacing:2px;word-break:break-all"></div>' +
+    '<label class="dim" style="font-size:calc(13px*var(--ts,1))" for="tr_lv">Characters</label><select id="tr_lv">' + opts(range(2, KOCH.length, 1), T.lv) + '</select>' +
+    '<label class="dim" style="font-size:calc(13px*var(--ts,1))" for="tr_n">Length</label><select id="tr_n">' + opts([5, 10, 15, 20, 30], T.n) + '</select></div>' +
+    '<div id="tr_lrn" class="dim" style="font-size:calc(13px*var(--ts,1));margin-top:6px;letter-spacing:2px;word-break:break-all"></div>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center">' +
-    '<label class="dim" style="font-size:13px" for="tr_w">Letter speed</label><select id="tr_w">' + opts(range(10, 35, 1), T.w) + '</select><span class="dim" style="font-size:13px">WPM</span>' +
-    '<label class="dim" style="font-size:13px" for="tr_e">Overall speed</label><select id="tr_e">' + opts(range(5, 35, 1), T.e) + '</select><span class="dim" style="font-size:13px">WPM</span>' +
-    '<label class="dim" style="font-size:13px" for="tr_p">Pitch</label><input id="tr_p" type="number" inputmode="numeric" min="300" max="1000" step="10" value="' + T.p + '" style="width:74px"><span class="dim" style="font-size:13px">Hz</span></div>' +
+    '<label class="dim" style="font-size:calc(13px*var(--ts,1))" for="tr_w">Letter speed</label><select id="tr_w">' + opts(range(10, 35, 1), T.w) + '</select><span class="dim" style="font-size:calc(13px*var(--ts,1))">WPM</span>' +
+    '<label class="dim" style="font-size:calc(13px*var(--ts,1))" for="tr_e">Overall speed</label><select id="tr_e">' + opts(range(5, 35, 1), T.e) + '</select><span class="dim" style="font-size:calc(13px*var(--ts,1))">WPM</span>' +
+    '<label class="dim" style="font-size:calc(13px*var(--ts,1))" for="tr_p">Pitch</label><input id="tr_p" type="number" inputmode="numeric" min="300" max="1000" step="10" value="' + T.p + '" style="width:74px"><span class="dim" style="font-size:calc(13px*var(--ts,1))">Hz</span></div>' +
     '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><button id="tr_play" class="on" ' + BTN + '>Play</button><button id="tr_rep">Replay</button><button id="tr_stop">Stop</button></div>' +
-    '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" style="font-size:13px" for="tr_vm">Show letters</label><select id="tr_vm"><option value="after">After each sound</option><option value="during">While it plays</option><option value="off">Hidden</option></select></div>' +
+    '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" style="font-size:calc(13px*var(--ts,1))" for="tr_vm">Show letters</label><select id="tr_vm"><option value="after">After each sound</option><option value="during">While it plays</option><option value="off">Hidden</option></select></div>' +
     '<div id="tr_np" style="position:relative;margin-top:8px;text-align:center;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 32px;min-height:120px">' +
     '<span id="tr_nlamp" style="position:absolute;top:10px;right:10px;width:14px;height:14px;border-radius:50%;background:#33404f" title="Lights with each dit and dah"></span>' +
-    '<div id="tr_npl" style="font-size:46px;font-weight:700;line-height:56px;min-height:56px"></div>' +
+    '<div id="tr_npl" style="font-size:calc(46px*var(--ts,1));font-weight:700;line-height:56px;min-height:56px"></div>' +
     '<div id="tr_npp" style="min-height:26px;display:flex;justify-content:center;align-items:center;gap:7px"></div>' +
-    '<div id="tr_npt" class="dim" style="font-size:14px;letter-spacing:2px;min-height:20px;margin-top:6px;word-break:break-all"></div></div>' +
-    '<details id="tr_cd" style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Character chart</summary><div class="dim" style="font-size:12px;margin:6px 0">Tap a character to hear it. Border colors show your accuracy: green 90% or better, yellow 70 to 89, red below 70. Dim characters are not learned yet.</div><div id="tr_chart" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px"></div></details>' +
-    '<textarea id="tr_ans" rows="4" placeholder="Type what you hear" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" style="width:100%;margin-top:10px;box-sizing:border-box;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px;text-transform:uppercase;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px"></textarea>' +
+    '<div id="tr_npt" class="dim" style="font-size:calc(14px*var(--ts,1));letter-spacing:2px;min-height:20px;margin-top:6px;word-break:break-all"></div></div>' +
+    '<details id="tr_cd" style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;font-size:calc(13px*var(--ts,1))">Character chart</summary><div class="dim" style="font-size:calc(12px*var(--ts,1));margin:6px 0">Tap a character to hear it. Border colors show your accuracy: green 90% or better, yellow 70 to 89, red below 70. Dim characters are not learned yet.</div><div id="tr_chart" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px"></div></details>' +
+    '<textarea id="tr_ans" rows="4" placeholder="Type what you hear" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" style="width:100%;margin-top:10px;box-sizing:border-box;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:calc(18px*var(--ts,1));text-transform:uppercase;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px"></textarea>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><button id="tr_chk" ' + BTN + '>Check</button><button id="tr_nx">Next</button></div>' +
     '<div id="tr_res" style="margin-top:10px"></div><div id="tr_tc" style="margin-top:10px"></div></div>' +
     /* send panel */
     '<div id="tr_ps" style="display:none">' +
-    '<div class="dim" style="font-size:13px;margin-top:10px;line-height:1.5">Plug your key into the radio, put it on a dummy load or low power, and let this phone or computer hear the radio\'s sidetone, either from its audio output or with the mic near the speaker. The app decodes your keying and compares it with the text below.</div>' +
+    '<div class="dim" style="font-size:calc(13px*var(--ts,1));margin-top:10px;line-height:1.5">Plug your key into the radio, put it on a dummy load or low power, and let this phone or computer hear the radio\'s sidetone, either from its audio output or with the mic near the speaker. The app decodes your keying and compares it with the text below.</div>' +
     '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><button id="tr_go" class="on" ' + BTN + '>Start listening</button><button id="tr_demo">Demo</button>' +
-    '<span id="tr_lamp" style="width:14px;height:14px;border-radius:50%;background:#33404f;display:inline-block" title="Lights while the app hears your key down"></span><span id="tr_tone" class="dim" style="font-size:13px"></span></div>' +
-    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" style="font-size:13px">Input</span><select id="tr_dev" style="flex:1;min-width:0"><option value="">Default microphone / line in</option></select></div>' +
-    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" style="font-size:13px">Input gain</span><input id="tr_gain" type="range" min="-12" max="24" step="1" style="flex:1;min-width:120px"><span id="tr_gv" class="dim" style="font-size:13px;min-width:48px"></span></div>' +
-    '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="dim" style="font-size:12px;width:78px">Input level</span><div style="flex:1;height:8px;border-radius:5px;background:var(--bg);overflow:hidden"><div id="tr_lvl" style="height:100%;width:0;background:var(--ok);transition:width .12s"></div></div></div>' +
+    '<span id="tr_lamp" style="width:14px;height:14px;border-radius:50%;background:#33404f;display:inline-block" title="Lights while the app hears your key down"></span><span id="tr_tone" class="dim" style="font-size:calc(13px*var(--ts,1))"></span></div>' +
+    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" style="font-size:calc(13px*var(--ts,1))">Input</span><select id="tr_dev" style="flex:1;min-width:0"><option value="">Default microphone / line in</option></select></div>' +
+    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" style="font-size:calc(13px*var(--ts,1))">Input gain</span><input id="tr_gain" type="range" min="-12" max="24" step="1" style="flex:1;min-width:120px"><span id="tr_gv" class="dim" style="font-size:calc(13px*var(--ts,1));min-width:48px"></span></div>' +
+    '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="dim" style="font-size:calc(12px*var(--ts,1));width:78px">Input level</span><div style="flex:1;height:8px;border-radius:5px;background:var(--bg);overflow:hidden"><div id="tr_lvl" style="height:100%;width:0;background:var(--ok);transition:width .12s"></div></div></div>' +
     '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><select id="tr_sk" aria-label="What to send">' + opts([["chars", "Send: your letters"], ["words", "Send: words"], ["calls", "Send: callsigns"], ["cq", "Send: CQ DE me K"], ["free", "Free keying"]], T.sk, function (x) { return x; }) + '</select>' +
     '<select id="tr_sa" aria-label="Speed"><option value="1">Speed: auto</option><option value="0">Speed: fixed</option></select><input id="tr_sw" type="number" inputmode="numeric" min="5" max="40" value="' + T.sw + '" style="width:60px;display:none"></div>' +
-    '<div class="dim" style="font-size:12px;margin-top:10px">SEND THIS</div><div id="tr_tgt" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:22px;letter-spacing:1px;min-height:30px;word-break:break-word"></div>' +
-    '<div class="dim" style="font-size:12px;margin-top:10px">WHAT THE APP HEARD</div><div id="tr_dec" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:20px;min-height:60px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;white-space:pre-wrap;word-break:break-word"></div>' +
-    '<div class="dim" style="font-size:12px;margin-top:10px">YOUR KEYING (top row: key down, bottom row: key up)</div><canvas id="tr_scope" width="600" height="110" style="display:block;width:100%;height:110px;margin-top:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px"></canvas><div class="dim" style="font-size:12px;margin-top:4px">Each bar is one dit, dah or pause, drawn to scale. The outline shows the ideal length. Green is close, yellow is a little off, red is well off.</div>' +
+    '<div class="dim" style="font-size:calc(12px*var(--ts,1));margin-top:10px">SEND THIS</div><div id="tr_tgt" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:calc(22px*var(--ts,1));letter-spacing:1px;min-height:30px;word-break:break-word"></div>' +
+    '<div class="dim" style="font-size:calc(12px*var(--ts,1));margin-top:10px">WHAT THE APP HEARD</div><div id="tr_dec" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:calc(20px*var(--ts,1));min-height:60px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;white-space:pre-wrap;word-break:break-word"></div>' +
+    '<div class="dim" style="font-size:calc(12px*var(--ts,1));margin-top:10px">YOUR KEYING (top row: key down, bottom row: key up)</div><canvas id="tr_scope" width="600" height="110" style="display:block;width:100%;height:110px;margin-top:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px"></canvas><div class="dim" style="font-size:calc(12px*var(--ts,1));margin-top:4px">Each bar is one dit, dah or pause, drawn to scale. The outline shows the ideal length. Green is close, yellow is a little off, red is well off.</div>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><button id="tr_sc" ' + BTN + '>Check</button><button id="tr_sn">New text</button><button id="tr_scl">Clear</button></div>' +
     '<div id="tr_sr" style="margin-top:10px"></div></div>' +
-    '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:13px">How this works</summary><div class="dim" style="font-size:12px;margin:6px 0;line-height:1.5">' +
+    '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:calc(13px*var(--ts,1))">How this works</summary><div class="dim" style="font-size:calc(12px*var(--ts,1));margin:6px 0;line-height:1.5">' +
     '<b>Koch method:</b> start with just two characters at full speed (20 WPM letters is a good start) with wide spacing. When you copy about 90% right, add the next character. Letter speed sets how fast each character sounds. Overall speed sets how much space there is between them, so keep the letter speed up and stretch the spacing while you learn.<br>' +
     '<b>Sending:</b> aim for dahs three times as long as dits, gaps inside a letter one dit, between letters three dits, between words seven dits. The report tells you which of these to work on. Everything runs on this device, and nothing is recorded or sent anywhere.</div></details>';
 
@@ -165,7 +165,7 @@
       return '<span style="display:inline-block;height:12px;width:' + (e === "." ? 12 : 36) + 'px;border-radius:6px;background:' + col + '"></span>';
     }).join("");
   }
-  function npIdle() { $("tr_npl").textContent = ""; $("tr_npp").innerHTML = ""; $("tr_npt").textContent = ""; $("tr_npl").innerHTML = '<span class="dim" style="font-size:14px;font-weight:400;line-height:20px;display:block">Press Play, or tap a character in the chart to hear it.</span>'; }
+  function npIdle() { $("tr_npl").textContent = ""; $("tr_npp").innerHTML = ""; $("tr_npt").textContent = ""; $("tr_npl").innerHTML = '<span class="dim" style="font-size:calc(14px*var(--ts,1));font-weight:400;line-height:20px;display:block">Press Play, or tap a character in the chart to hear it.</span>'; }
   function npShow() { $("tr_np").style.display = T.vm === "off" ? "none" : ""; }
   function npLoop() {
     if (!pctx || !pnode) return;
@@ -209,7 +209,7 @@
     KOCH.split("").forEach(function (c, i) {
       var s = S[c], col = "var(--line)";
       if (s && s.n >= 3) { var a = 1 - s.m / s.n; col = a >= 0.9 ? "var(--ok)" : a >= 0.7 ? "#e3b341" : "var(--bad)"; }
-      h += '<button data-c="' + esc(c) + '" style="padding:6px 2px;border:2px solid ' + col + ';opacity:' + (i < lv ? 1 : 0.4) + ';display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-size:20px;font-weight:700">' + esc(c) + '</span><span class="dim" style="font-size:14px;letter-spacing:1px">' + REV[c].replace(/\./g, "\u00b7").replace(/-/g, "\u2013") + '</span></button>';
+      h += '<button data-c="' + esc(c) + '" style="padding:6px 2px;border:2px solid ' + col + ';opacity:' + (i < lv ? 1 : 0.4) + ';display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-size:calc(20px*var(--ts,1));font-weight:700">' + esc(c) + '</span><span class="dim" style="font-size:calc(14px*var(--ts,1));letter-spacing:1px">' + REV[c].replace(/\./g, "\u00b7").replace(/-/g, "\u2013") + '</span></button>';
     });
     var ch = $("tr_chart"); ch.innerHTML = h; cells = {}; [].forEach.call(ch.children, function (b) { cells[b.dataset.c] = b; });
   }
@@ -231,7 +231,7 @@
   $("tr_p").onchange = function () { T.p = clamp(parseFloat(this.value) || 650, 300, 1000); this.value = T.p; save(); };
   function trouble() {
     var S = T.st || {}, rows = Object.keys(S).filter(function (c) { return S[c].n >= 3 && S[c].m / S[c].n > 0.2; }).sort(function (a, b) { return S[b].m / S[b].n - S[a].m / S[a].n; }).slice(0, 8);
-    $("tr_tc").innerHTML = rows.length ? '<div class="dim" style="font-size:12px">TROUBLE CHARACTERS</div><div style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;margin-top:4px">' + rows.map(function (c) { return esc(c) + ' <span class="dim" style="font-size:12px">' + Math.round(100 * (1 - S[c].m / S[c].n)) + '%</span>'; }).join("&nbsp;&nbsp; ") + '</div><button id="tr_rst" style="margin-top:6px;padding:4px 10px">Reset scores</button>' : "";
+    $("tr_tc").innerHTML = rows.length ? '<div class="dim" style="font-size:calc(12px*var(--ts,1))">TROUBLE CHARACTERS</div><div style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:calc(16px*var(--ts,1));margin-top:4px">' + rows.map(function (c) { return esc(c) + ' <span class="dim" style="font-size:calc(12px*var(--ts,1))">' + Math.round(100 * (1 - S[c].m / S[c].n)) + '%</span>'; }).join("&nbsp;&nbsp; ") + '</div><button id="tr_rst" style="margin-top:6px;padding:4px 10px">Reset scores</button>' : "";
     var b = $("tr_rst"); if (b) b.onclick = function () { T.st = {}; save(); trouble(); renderChart(); };
   }
   $("tr_chk").onclick = function () {
@@ -245,7 +245,7 @@
     }
     var msg = Math.round(acc * 100) + "% correct (" + a.ok + " of " + n + " characters)";
     var more = acc >= 0.9 && T.k === "groups" && T.lv < KOCH.length ? ' <button id="tr_up" style="padding:4px 10px;margin-left:6px">Add the next character</button>' : "";
-    $("tr_res").innerHTML = '<div style="font-weight:600">' + msg + more + '</div><div class="dim" style="font-size:12px;margin-top:8px">WHAT WAS SENT</div><div style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px;word-break:break-word">' + showAlign(a, cur.text) + '</div>';
+    $("tr_res").innerHTML = '<div style="font-weight:600">' + msg + more + '</div><div class="dim" style="font-size:calc(12px*var(--ts,1));margin-top:8px">WHAT WAS SENT</div><div style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:calc(18px*var(--ts,1));word-break:break-word">' + showAlign(a, cur.text) + '</div>';
     var up = $("tr_up"); if (up) up.onclick = function () { T.lv++; $("tr_lv").value = T.lv; save(); learnedLine(); cur = null; $("tr_res").innerHTML = '<div class="dim">Added <b>' + esc(KOCH[T.lv - 1]) + '</b>. Listen to it a few times, then press Play for a new set.</div>'; renderChart(); intro(KOCH[T.lv - 1]); };
     trouble(); renderChart(); status("");
   };
@@ -409,12 +409,12 @@
     var words = decArr.map(function (x) { return x.c; }).filter(function (c) { return c !== " "; }), html = "";
     if (target) {
       var a = align(norm(target).split(""), words.join("").split("")), n = a.res.length, acc = n ? a.ok / n : 0;
-      html += '<div style="font-weight:600">' + Math.round(acc * 100) + "% correct (" + a.ok + " of " + n + ' characters)</div><div class="dim" style="font-size:12px;margin-top:8px">WHAT YOU WERE ASKED TO SEND</div><div style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px;word-break:break-word">' + showAlign(a, target) + '</div>';
+      html += '<div style="font-weight:600">' + Math.round(acc * 100) + "% correct (" + a.ok + " of " + n + ' characters)</div><div class="dim" style="font-size:calc(12px*var(--ts,1));margin-top:8px">WHAT YOU WERE ASKED TO SEND</div><div style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:calc(18px*var(--ts,1));word-break:break-word">' + showAlign(a, target) + '</div>';
     }
     var r = report();
     if (r.enough) {
-      html += '<div class="dim" style="font-size:12px;margin-top:10px">YOUR TIMING</div><div style="font-size:14px;line-height:1.6">Speed about <b>' + Math.round(r.wpm) + ' WPM</b> (dit ' + Math.round(r.dit) + ' ms). Dah / dit: <b>' + f1(r.ratio) + '</b> (aim 3). Gap inside letters: <b>' + f1(r.intra) + '</b> (aim 1). Between letters: <b>' + f1(r.chr) + '</b> (aim 3). Between words: <b>' + f1(r.word) + '</b> (aim 7).</div><ul style="margin:6px 0 0 18px;padding:0;font-size:14px;line-height:1.5">' + tips(r).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
-    } else html += '<div class="dim" style="margin-top:8px;font-size:13px">Not enough keying to measure timing yet. Send a few more letters.</div>';
+      html += '<div class="dim" style="font-size:calc(12px*var(--ts,1));margin-top:10px">YOUR TIMING</div><div style="font-size:calc(14px*var(--ts,1));line-height:1.6">Speed about <b>' + Math.round(r.wpm) + ' WPM</b> (dit ' + Math.round(r.dit) + ' ms). Dah / dit: <b>' + f1(r.ratio) + '</b> (aim 3). Gap inside letters: <b>' + f1(r.intra) + '</b> (aim 1). Between letters: <b>' + f1(r.chr) + '</b> (aim 3). Between words: <b>' + f1(r.word) + '</b> (aim 7).</div><ul style="margin:6px 0 0 18px;padding:0;font-size:calc(14px*var(--ts,1));line-height:1.5">' + tips(r).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
+    } else html += '<div class="dim" style="margin-top:8px;font-size:calc(13px*var(--ts,1))">Not enough keying to measure timing yet. Send a few more letters.</div>';
     $("tr_sr").innerHTML = html; status("Checked");
     TR.last = { r: r, text: words.join("") };
   }

@@ -205,36 +205,36 @@
 
   var card = $("cw_card");
   card.innerHTML =
-    '<div class="row"><span class="lbl">CW decoder</span><span class="dim" id="cw_st" style="font-size:12px">Stopped</span></div>' +
+    '<div class="row"><span class="lbl">CW decoder</span><span class="dim" id="cw_st" style="font-size:calc(12px*var(--ts,1))">Stopped</span></div>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap">' +
     '<button id="cw_go" class="on" style="padding:10px 16px">Start listening</button>' +
     '<button id="cw_test">Self-test</button><button id="cw_clr">Clear</button><button id="cw_cp">Copy</button></div>' +
-    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><label class="dim" for="cw_dev" style="font-size:13px">Input</label>' +
+    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><label class="dim" for="cw_dev" style="font-size:calc(13px*var(--ts,1))">Input</label>' +
     '<select id="cw_dev" style="flex:1;min-width:0"><option value="">Default microphone / line in</option></select></div>' +
-    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" style="font-size:13px">Input gain</span>' +
-    '<input id="cw_gain" type="range" min="-12" max="24" step="1" style="flex:1;min-width:120px"><span id="cw_gv" class="dim" style="font-size:13px;min-width:48px"></span>' +
-    '<label style="font-size:13px;display:flex;align-items:center;gap:4px"><input id="cw_as" type="checkbox">Start when I open this tab</label></div>' +
-    '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="dim" style="font-size:12px;width:78px">Input level</span><div style="flex:1;height:8px;border-radius:5px;background:var(--bg);overflow:hidden" title="How loud the sound entering the app is. Aim for the middle."><div id="cw_lvl" style="height:100%;width:0;background:var(--ok);transition:width .12s"></div></div></div>' +
+    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" style="font-size:calc(13px*var(--ts,1))">Input gain</span>' +
+    '<input id="cw_gain" type="range" min="-12" max="24" step="1" style="flex:1;min-width:120px"><span id="cw_gv" class="dim" style="font-size:calc(13px*var(--ts,1));min-width:48px"></span>' +
+    '<label style="font-size:calc(13px*var(--ts,1));display:flex;align-items:center;gap:4px"><input id="cw_as" type="checkbox">Start when I open this tab</label></div>' +
+    '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="dim" style="font-size:calc(12px*var(--ts,1));width:78px">Input level</span><div style="flex:1;height:8px;border-radius:5px;background:var(--bg);overflow:hidden" title="How loud the sound entering the app is. Aim for the middle."><div id="cw_lvl" style="height:100%;width:0;background:var(--ok);transition:width .12s"></div></div></div>' +
     '<div id="cw_wf" style="position:relative;margin-top:10px;border-radius:10px;overflow:hidden;background:#0a1220;touch-action:none;cursor:crosshair">' +
     '<canvas id="cw_cv" width="600" height="150" style="display:block;width:100%;height:150px"></canvas>' +
     '<div id="cw_band" style="position:absolute;top:0;bottom:0;background:rgba(127,178,229,.18);border-left:1px solid rgba(127,178,229,.5);border-right:1px solid rgba(127,178,229,.5);pointer-events:none"></div>' +
     '<div id="cw_mk" style="position:absolute;top:0;bottom:0;width:2px;background:#f2c879;pointer-events:none"></div>' +
-    '<div class="dim" style="position:absolute;left:6px;bottom:2px;font-size:11px;pointer-events:none">200 Hz</div><div class="dim" style="position:absolute;right:6px;bottom:2px;font-size:11px;pointer-events:none">1400 Hz</div></div>' +
-    '<div class="dim" style="font-size:12px;margin-top:4px;text-align:center">Tap the waterfall on the Morse tone to lock onto it.</div>' +
+    '<div class="dim" style="position:absolute;left:6px;bottom:2px;font-size:calc(11px*var(--ts,1));pointer-events:none">200 Hz</div><div class="dim" style="position:absolute;right:6px;bottom:2px;font-size:calc(11px*var(--ts,1));pointer-events:none">1400 Hz</div></div>' +
+    '<div class="dim" style="font-size:calc(12px*var(--ts,1));margin-top:4px;text-align:center">Tap the waterfall on the Morse tone to lock onto it.</div>' +
     '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center">' +
-    '<span class="dim" style="font-size:13px">Tone</span><input id="cw_hz" type="number" inputmode="numeric" min="200" max="1400" step="5" style="width:78px"><span class="dim" style="font-size:13px">Hz</span>' +
-    '<label style="font-size:13px;display:flex;align-items:center;gap:4px"><input id="cw_auto" type="checkbox">Auto-tune</label>' +
+    '<span class="dim" style="font-size:calc(13px*var(--ts,1))">Tone</span><input id="cw_hz" type="number" inputmode="numeric" min="200" max="1400" step="5" style="width:78px"><span class="dim" style="font-size:calc(13px*var(--ts,1))">Hz</span>' +
+    '<label style="font-size:calc(13px*var(--ts,1));display:flex;align-items:center;gap:4px"><input id="cw_auto" type="checkbox">Auto-tune</label>' +
     '<select id="cw_bw" aria-label="Filter width"><option value="60">Narrow filter</option><option value="120">Normal filter</option><option value="250">Wide filter</option></select>' +
     '<select id="cw_sq" aria-label="Noise squelch"><option value="9">Squelch: loose</option><option value="11">Squelch: normal</option><option value="14">Squelch: strict</option><option value="18">Squelch: very strict</option></select></div>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center">' +
     '<select id="cw_wa" aria-label="Speed"><option value="1">Speed: auto</option><option value="0">Speed: fixed</option></select>' +
-    '<input id="cw_wpm" type="number" inputmode="numeric" min="5" max="50" style="width:64px"><span class="dim" style="font-size:13px">WPM</span>' +
+    '<input id="cw_wpm" type="number" inputmode="numeric" min="5" max="50" style="width:64px"><span class="dim" style="font-size:calc(13px*var(--ts,1))">WPM</span>' +
     '<span id="cw_lamp" style="width:14px;height:14px;border-radius:50%;background:#33404f;display:inline-block;margin-left:6px" title="Lights when a tone is heard"></span>' +
-    '<span id="cw_rd" class="dim" style="font-size:13px;min-width:92px"></span></div>' +
+    '<span id="cw_rd" class="dim" style="font-size:calc(13px*var(--ts,1));min-width:92px"></span></div>' +
     '<div style="height:8px;border-radius:5px;background:var(--bg);margin-top:8px;overflow:hidden" title="Signal strength above the background noise"><div id="cw_meter" style="height:100%;width:0;background:var(--ok);transition:width .15s"></div></div>' +
-    '<div id="cw_out" aria-live="polite" style="margin-top:10px;min-height:150px;max-height:300px;overflow-y:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px;line-height:1.4;white-space:pre-wrap;word-break:break-word"></div>' +
+    '<div id="cw_out" aria-live="polite" style="margin-top:10px;min-height:150px;max-height:300px;overflow-y:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:calc(18px*var(--ts,1));line-height:1.4;white-space:pre-wrap;word-break:break-word"></div>' +
     '<div id="cw_calls" class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"></div>' +
-    '<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Tips for a clean decode</summary><div class="dim" style="font-size:12px;margin:6px 0;line-height:1.5">' +
+    '<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:calc(13px*var(--ts,1))">Tips for a clean decode</summary><div class="dim" style="font-size:calc(12px*var(--ts,1));margin:6px 0;line-height:1.5">' +
     '<b>Phone near the radio:</b> set the radio to a comfortable volume, put the phone mic about 2 to 4 inches from the speaker, and keep the room quiet. Watch the meter: it should jump when a signal keys.<br>' +
     '<b>Cable to the radio:</b> plug the radio audio out (speaker or data jack) into your computer line in or a USB audio adapter, then pick that input above. Keep the level moderate so it does not clip.<br>' +
     '<b>Speed:</b> auto works for most signals. If a very slow or very fast station is garbled, switch to fixed and type its speed.<br>' +
@@ -287,7 +287,7 @@
     seen = seen.slice(-4);
     var key = seen.join(","), box = $("cw_calls");
     if (box.dataset.k === key) return; box.dataset.k = key;
-    box.innerHTML = seen.length ? '<span class="dim" style="font-size:12px">Heard:</span>' + seen.map(function (c) { return '<button data-c="' + esc(c) + '" style="padding:4px 10px">Log ' + esc(c) + '</button>'; }).join("") : "";
+    box.innerHTML = seen.length ? '<span class="dim" style="font-size:calc(12px*var(--ts,1))">Heard:</span>' + seen.map(function (c) { return '<button data-c="' + esc(c) + '" style="padding:4px 10px">Log ' + esc(c) + '</button>'; }).join("") : "";
   }
   $("cw_calls").onclick = function (e) { var c = e.target.dataset && e.target.dataset.c; if (c) Z.log(c); };
   $("cw_clr").onclick = function () { out.textContent = ""; outText = ""; lastWasSpace = true; $("cw_calls").dataset.k = ""; calls(); };

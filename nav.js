@@ -1,0 +1,173 @@
+/* Zulu Shack navigation: grouped tabs, first-run chooser, Features card, text size.
+   Loaded after the main script; uses window.ZS. */
+(function(){
+"use strict";
+var Z=window.ZS;if(!Z)return;
+var D=Z.D,$=Z.$,save=Z.save;
+
+var FEATS=[
+ {id:"spots",name:"Live spots",desc:"See who is on the air right now, on a list and a map."},
+ {id:"log",name:"Logging contacts",desc:"Keep a logbook of your contacts."},
+ {id:"pota",name:"Parks on the Air",desc:"Find parks, and log your own park activations."},
+ {id:"sat",name:"Satellites",desc:"When satellites pass over you."},
+ {id:"air",name:"Aircraft",desc:"Planes overhead, for aircraft scatter."},
+ {id:"morse",name:"Morse code",desc:"Decode code from your radio, and practice sending and copying."},
+ {id:"msgs",name:"Messages",desc:"Text messages sent by sound between radios.",soon:true}
+];
+var TABF={prop:"spots",log:"log",act:"pota",park:"pota",sat:"sat",air:"air",cw:"morse",tr:"morse",msg:"msgs"};
+var PRESET={
+ simple:{spots:1,log:1,pota:0,sat:0,air:0,morse:0,msgs:0},
+ all:{spots:1,log:1,pota:1,sat:1,air:1,morse:1,msgs:0}
+};
+var SUBN={log:"Logbook",act:"Activate",park:"Parks",sat:"Satellites",air:"Planes",cw:"Decoder",tr:"Practice",msg:"Messages"};
+var ICON={
+ home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
+ pin:'<path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12z"/><circle cx="12" cy="9" r="2.500"/>',
+ book:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+ sky:'<circle cx="12" cy="12" r="3"/><path d="M4 12a8 8 0 0 1 16 0M2 12h2m16 0h2M12 2v2m0 16v2"/>',
+ code:'<path d="M3 12h3l2-6 3 12 3-9 2 3h5"/>',
+ msg:'<path d="M4 5h16v11H9l-5 4V5z"/>',
+ dots:'<circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/>'
+};
+var GROUPS=[
+ {g:"home",label:"Home",icon:"home",tabs:["main"]},
+ {g:"spots",label:"Spots",icon:"pin",tabs:["prop"]},
+ {g:"log",label:"Log",icon:"book",tabs:["log","act","park"]},
+ {g:"sky",label:"Sky",icon:"sky",tabs:["sat","air"]},
+ {g:"code",label:"Code",icon:"code",tabs:["cw","tr"]},
+ {g:"msgs",label:"Messages",icon:"msg",tabs:["msg"]},
+ {g:"more",label:"More",icon:"dots",tabs:["more"]}
+];
+var NAV=window.NAV={entered:entered,allow:allow,sync:sync,open:openChooser,vis:vis};
+
+/* dev override: ?msgs=on / ?msgs=off */
+try{var q=location.search.match(/[?&]msgs=(on|off)/);if(q){D.devMsgs=q[1]==="on";save();
+ if(window.history&&history.replaceState)history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
+
+function feat(id){
+ if(!D.feat)return true;                       /* not chosen yet: show all */
+ if(id==="msgs")return !!D.devMsgs;
+ return !!D.feat[id]}
+function vis(t){var f=TABF[t];return f?feat(f):true}
+function allow(t){return vis(t)}
+function groupTabs(G){return G.tabs.filter(vis)}
+function groupOf(t){for(var i=0;i<GROUPS.length;i++)if(GROUPS[i].tabs.indexOf(t)>=0)return GROUPS[i]}
+
+/* ---------- text size ---------- */
+var TS=[1,1.2,1.4],TSN=["Normal","Large","Extra large"];
+function applyTS(){document.documentElement.style.setProperty("--ts",TS[D.ts||0]||1)}
+
+/* ---------- styles ---------- */
+var css=document.createElement("style");css.textContent=
+"#tabs{display:flex;gap:6px;overflow:visible!important}"+
+"#tabs button.ng{flex:1;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:7px;padding:10px 6px;white-space:nowrap}"+
+"#tabs button.ng svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round;flex:none}"+
+"#subtabs{grid-column:1/-1;order:-1;display:flex;gap:6px;flex-wrap:wrap}"+
+"#subtabs:empty{display:none}"+
+"#subtabs button{padding:7px 14px;border-radius:999px;font-weight:600;font-size:calc(14px*var(--ts,1))}"+
+"#app>#tabs{order:-2}"+
+"@media(max-width:700px){"+
+"#tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;gap:0;margin:0;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}"+
+"#tabs button.ng{flex-direction:column;gap:2px;padding:6px 2px;border:0;background:transparent;border-radius:10px;font-size:calc(11px*var(--ts,1));font-weight:600;min-width:0}"+
+"#tabs button.ng.on{background:var(--acc);color:#10202f}"+
+"#tabs button.ng svg{width:24px;height:24px}"+
+"#app{padding-bottom:88px}"+
+"#upd,#lg_t,#ft_t{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}"+
+"}"+
+"#app>.card[data-k=feat]{order:0;grid-column:1/-1}"+
+".nf-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}"+
+".nf-row input{width:24px;height:24px;flex:none;margin-top:2px}"+
+".nf-row b{display:block}.nf-row small{color:var(--dim);display:block;line-height:1.35}"+
+".nf-row.soon{opacity:.5}"+
+".nf-pre{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.nf-pre button{flex:1 1 140px;padding:12px}"+
+".nf-ts{display:flex;gap:8px;margin-top:8px}.nf-ts button{flex:1;padding:12px 6px}"+
+"#navfirst{position:fixed;inset:0;z-index:80;background:var(--bg);overflow-y:auto;padding:20px 16px calc(24px + env(safe-area-inset-bottom,0px))}"+
+"#navfirst .nfw{max-width:560px;margin:0 auto}"+
+"#navfirst h1{font-size:calc(24px*var(--ts,1));margin:6px 0 4px}"+
+"#navfirst p{color:var(--dim);margin:4px 0 14px}"+
+".nf-card{display:block;width:100%;text-align:left;padding:16px;margin:0 0 12px;border-radius:14px;line-height:1.35}"+
+".nf-card b{display:block;font-size:calc(19px*var(--ts,1));margin-bottom:3px}"+
+".nf-card span{color:var(--dim);display:block}"+
+".nf-card.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}"+
+"#navfirst .nf-go{width:100%;padding:14px;font-weight:700;background:var(--acc);color:#10202f;border-color:var(--acc);margin-top:6px}";
+document.head.appendChild(css);
+
+/* ---------- tab bar ---------- */
+function svg(n){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+ICON[n]+'</svg>'}
+var tabs=$("tabs"),sub=document.createElement("div");sub.id="subtabs";
+tabs.parentNode.insertBefore(sub,tabs.nextSibling);
+function buildBar(){
+ var h="";GROUPS.forEach(function(G){if(!groupTabs(G).length)return;
+  h+='<button class="ng" data-g="'+G.g+'">'+svg(G.icon)+'<span>'+G.label+'</span></button>'});
+ tabs.innerHTML=h}
+tabs.addEventListener("click",function(e){
+ var b=e.target.closest&&e.target.closest("button[data-g]");if(!b)return;
+ e.stopPropagation();
+ var G=GROUPS.filter(function(x){return x.g===b.dataset.g})[0],ts=groupTabs(G);if(!ts.length)return;
+ var want=(D.sub&&D.sub[G.g]);Z.showTab(ts.indexOf(want)>=0?want:ts[0])},true);
+sub.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("button[data-t]");if(b)Z.showTab(b.dataset.t)});
+
+function sync(t){
+ var G=groupOf(t);if(!G)return;
+ if(!D.sub)D.sub={};if(G.tabs.length>1&&D.sub[G.g]!==t){D.sub[G.g]=t;save()}
+ [].forEach.call(tabs.children,function(b){b.classList.toggle("on",b.dataset.g===G.g)});
+ var ts=groupTabs(G);
+ sub.innerHTML=ts.length>1?ts.map(function(x){return '<button data-t="'+x+'" class="'+(x===t?"on":"")+'">'+SUBN[x]+'</button>'}).join(""):""}
+
+/* ---------- Features card in More ---------- */
+function ensureCard(){
+ var c=$("feat_card");if(c)return c;
+ c=document.createElement("div");c.className="card";c.id="feat_card";c.dataset.tab="more";c.dataset.k="feat";c.style.display="none";
+ $("app").appendChild(c);return c}
+function rowHTML(f,idp){
+ var on=f.soon?false:!!(D.feat&&D.feat[f.id]);
+ return '<label class="nf-row'+(f.soon?' soon':'')+'"><input type="checkbox" data-f="'+f.id+'"'+(on?' checked':'')+(f.soon?' disabled':'')+'><span><b>'+f.name+(f.soon?' (coming later)':'')+'</b><small>'+f.desc+(f.soon?' This feature is not ready yet.':'')+'</small></span></label>'}
+function tsHTML(){return '<div class="nf-ts">'+TSN.map(function(n,i){return '<button data-ts="'+i+'" class="'+((D.ts||0)===i?"on":"")+'">'+n+'</button>'}).join("")+'</div>'}
+function renderCard(){
+ var c=ensureCard();
+ c.innerHTML='<h2 style="margin:0 0 4px">Features</h2><div class="dim" style="color:var(--dim)">Choose what you want to see. You can change this any time.</div>'+
+  '<div class="nf-pre"><button data-pre="simple">Simple<br><small>Spots and logbook</small></button><button data-pre="all">Everything<br><small>All features</small></button></div>'+
+  FEATS.map(rowHTML).join("")+
+  '<h3 style="margin:14px 0 0">Text size</h3>'+tsHTML();
+ bindCommon(c,true)}
+function setFeat(id,v){if(!D.feat)D.feat=JSON.parse(JSON.stringify(PRESET.all));D.feat[id]=v?1:0;save()}
+function setPreset(n){D.feat=JSON.parse(JSON.stringify(PRESET[n]));save()}
+function refresh(stay){
+ buildBar();var t=D.tab||"main";if(!vis(t))t="main";Z.showTab(t)}
+function bindCommon(root,live){
+ root.onclick=function(e){
+  var p=e.target.closest("[data-pre]"),s=e.target.closest("[data-ts]");
+  if(p){setPreset(p.dataset.pre);if(live){renderCard();refresh()}else renderChooser()}
+  else if(s){D.ts=+s.dataset.ts;save();applyTS();if(live)renderCard();else renderChooser()}};
+ root.onchange=function(e){var f=e.target.dataset&&e.target.dataset.f;if(!f)return;
+  if(live){setFeat(f,e.target.checked);refresh()}else{if(!D.feat)D.feat=JSON.parse(JSON.stringify(PRESET.simple));D.feat[f]=e.target.checked?1:0}}}
+
+/* ---------- first-run chooser ---------- */
+var pick="simple";
+function openChooser(){
+ var o=$("navfirst");if(!o){o=document.createElement("div");o.id="navfirst";document.body.appendChild(o)}
+ pick="simple";D.feat=JSON.parse(JSON.stringify(PRESET.simple));renderChooser()}
+function renderChooser(){
+ var o=$("navfirst");
+ o.innerHTML='<div class="nfw"><h1>How would you like to start?</h1><p>Pick what suits you. You can change this later in More, under Features.</p>'+
+  '<button class="nf-card'+(pick==="simple"?' sel':'')+'" data-pick="simple"><b>Simple</b><span>Home, live spots and your logbook. Easy and uncluttered.</span></button>'+
+  '<button class="nf-card'+(pick==="all"?' sel':'')+'" data-pick="all"><b>Everything</b><span>All the features: parks, satellites, aircraft and Morse code.</span></button>'+
+  '<button class="nf-card'+(pick==="choose"?' sel':'')+'" data-pick="choose"><b>Let me choose</b><span>Tick just the things you want.</span></button>'+
+  (pick==="choose"?'<div style="margin:0 0 12px">'+FEATS.map(rowHTML).join("")+'</div>':'')+
+  '<h3 style="margin:10px 0 0">Text size</h3>'+tsHTML()+
+  '<button class="nf-go" data-go="1">Continue</button></div>';
+ o.onclick=function(e){
+  var k=e.target.closest("[data-pick]"),s=e.target.closest("[data-ts]"),g=e.target.closest("[data-go]");
+  if(k){pick=k.dataset.pick;if(pick!=="choose")D.feat=JSON.parse(JSON.stringify(PRESET[pick]));renderChooser()}
+  else if(s){D.ts=+s.dataset.ts;applyTS();renderChooser()}
+  else if(g){save();o.remove();refresh()}};
+ o.onchange=function(e){var f=e.target.dataset&&e.target.dataset.f;if(f){D.feat[f]=e.target.checked?1:0}}}
+
+/* ---------- lifecycle ---------- */
+function entered(){if(!D.feat)openChooser();else{buildBar();Z.showTab("main")}}
+
+applyTS();
+if(D.signed&&!D.feat){D.feat=JSON.parse(JSON.stringify(PRESET.all));D.ts=0;save()}   /* existing installs keep everything */
+buildBar();renderCard();
+if(D.signed&&$("app").style.display!=="none"){var t0=D.tab||"main";Z.showTab(vis(t0)?t0:"main")}
+})();
