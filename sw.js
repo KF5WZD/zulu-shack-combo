@@ -1,8 +1,8 @@
 /* Zulu Shack service worker: keeps the app working with no signal.
    Pages load from the network first (so updates arrive), then fall back to the saved copy.
    Live data (weather, solar, spots, orbits) is NOT handled here; the app saves its own last values. */
-var V = "zs-v5";
-var CORE = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "fieldtext/index.html", "fieldtext/app.js", "fieldtext/styles.css", "cw.js"];
+var V = "zs-v6";
+var CORE = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "fieldtext/index.html", "fieldtext/app.js", "fieldtext/styles.css", "cw.js", "train.js"];
 var LIB = "https://cdnjs.cloudflare.com/ajax/libs/satellite.js/5.0.0/satellite.min.js";
 
 self.addEventListener("install", function (e) {

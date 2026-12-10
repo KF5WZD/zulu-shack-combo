@@ -38,7 +38,7 @@
     this.pk = 0; this.fl = null; this.nf = 0; this.gaps = []; this.wthr = 5.5 * 80;
     this.st = false; this.cnt = 0; this.sig = false;
     this.dit = 80; this.ring = []; this.thr = 1.9 * 80;
-    this.buf = []; this.markStart = 0; this.lastOff = null; this.charDone = true; this.wordDone = true; this.nlDone = true;
+    this.buf = []; this.markStart = 0; this.lastOff = null; this.charDone = true; this.wordDone = true; this.nlDone = true; this.fgDone = true;
     this.env = 0; this.snr = 0;
   };
   Dec.prototype.process = function (x) {
@@ -78,27 +78,30 @@
       var q = t - this.lastOff;
       if (!this.charDone && q >= 2.4 * this.dit) this.endChar();
       if (!this.wordDone && q >= this.wthr) { this.wordDone = true; this.cb(" ", false); }
-      if (!this.nlDone && q >= 2500) { this.nlDone = true; this.cb("\n", false); this.ring.length = 0; this.gaps.length = 0; this.wthr = 5.5 * this.dit; }
+      if (!this.nlDone && q >= Math.max(2500, 2.2 * this.wthr)) { this.nlDone = true; this.cb("\n", false); }
+      if (!this.fgDone && q >= Math.max(8000, 3.5 * this.wthr)) { this.fgDone = true; this.ring.length = 0; this.gaps.length = 0; this.wthr = 5.5 * this.dit; }
     }
   };
   Dec.prototype.edge = function (on, tt) {
     if (on) {
       if (this.lastOff !== null) {
         var g = tt - this.lastOff;
+        if (this.onEv) this.onEv("g", g);
         if (!this.charDone && g >= 2.4 * this.dit) this.endChar();
         if (!this.wordDone && g >= this.wthr) { this.wordDone = true; this.cb(" ", false); }
         if (g >= 2.4 * this.dit) { this.gaps.push(g); if (this.gaps.length > 16) this.gaps.shift(); this.learnGaps(); }
       }
-      this.markStart = tt; this.charDone = this.wordDone = this.nlDone = false;
+      this.markStart = tt; this.charDone = this.wordDone = this.nlDone = false; this.fgDone = false;
       /* the character is only "open" while marks are being added */
     } else {
       var d = tt - this.markStart;
       if (d < 18) { this.charDone = this.buf.length ? this.charDone : true; return; }   /* a blip, not Morse: ignore it */
       this.lastOff = tt;
       if (d > 2500) { this.buf.length = 0; this.charDone = true; return; }   /* a carrier, not Morse */
+      if (this.onEv) this.onEv("m", d);
       this.buf.push(d); this.ring.push(d); if (this.ring.length > 28) this.ring.shift();
       this.learn();
-      this.charDone = false; this.wordDone = false; this.nlDone = false;
+      this.charDone = false; this.wordDone = false; this.nlDone = false; this.fgDone = false;
     }
   };
   /* Work out the dit length from recent marks: two clusters (dits and dahs) when both are present. */
@@ -164,9 +167,9 @@
       if (c === " ") { t += 4 * dit * farn * J(); return; }          /* 3 after char + 4 = 7 */
       p = REV[c]; if (!p) return;
       for (j = 0; j < p.length; j++) {
-        w = (p[j] === "." ? 1 : 3) * dit * J(); ev.push([t, t + w]); t += w + dit * J();
+        w = (p[j] === "." ? 1 : (opts.dahr || 3)) * dit * J(); ev.push([t, t + w]); t += w + dit * J();
       }
-      t += 2 * dit * farn * J();
+      t += 2 * dit * farn * (opts.cg || 1) * J();
     });
     var total = Math.ceil((t + 1.0) * sr), out = new Float32Array(total), rise = Math.round(0.005 * sr), k, a, ph = 0, step = 2 * Math.PI * f / sr, fd = opts.fade || 0, fp = Math.random() * 6;
     for (i = 0; i < ev.length; i++) {
@@ -196,6 +199,8 @@
   if (C.sq == null) C.sq = 11;
   if (C.wa == null) C.wa = true;
   if (C.wpm == null) C.wpm = 18;
+  if (C.gain == null) C.gain = 0;
+  if (C.as == null) C.as = false;
   var FMIN = 200, FMAX = 1400;
 
   var card = $("cw_card");
@@ -206,6 +211,10 @@
     '<button id="cw_test">Self-test</button><button id="cw_clr">Clear</button><button id="cw_cp">Copy</button></div>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><label class="dim" for="cw_dev" style="font-size:13px">Input</label>' +
     '<select id="cw_dev" style="flex:1;min-width:0"><option value="">Default microphone / line in</option></select></div>' +
+    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" style="font-size:13px">Input gain</span>' +
+    '<input id="cw_gain" type="range" min="-12" max="24" step="1" style="flex:1;min-width:120px"><span id="cw_gv" class="dim" style="font-size:13px;min-width:48px"></span>' +
+    '<label style="font-size:13px;display:flex;align-items:center;gap:4px"><input id="cw_as" type="checkbox">Start when I open this tab</label></div>' +
+    '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="dim" style="font-size:12px;width:78px">Input level</span><div style="flex:1;height:8px;border-radius:5px;background:var(--bg);overflow:hidden" title="How loud the sound entering the app is. Aim for the middle."><div id="cw_lvl" style="height:100%;width:0;background:var(--ok);transition:width .12s"></div></div></div>' +
     '<div id="cw_wf" style="position:relative;margin-top:10px;border-radius:10px;overflow:hidden;background:#0a1220;touch-action:none;cursor:crosshair">' +
     '<canvas id="cw_cv" width="600" height="150" style="display:block;width:100%;height:150px"></canvas>' +
     '<div id="cw_band" style="position:absolute;top:0;bottom:0;background:rgba(127,178,229,.18);border-left:1px solid rgba(127,178,229,.5);border-right:1px solid rgba(127,178,229,.5);pointer-events:none"></div>' +
@@ -222,8 +231,8 @@
     '<input id="cw_wpm" type="number" inputmode="numeric" min="5" max="50" style="width:64px"><span class="dim" style="font-size:13px">WPM</span>' +
     '<span id="cw_lamp" style="width:14px;height:14px;border-radius:50%;background:#33404f;display:inline-block;margin-left:6px" title="Lights when a tone is heard"></span>' +
     '<span id="cw_rd" class="dim" style="font-size:13px;min-width:92px"></span></div>' +
-    '<div style="height:8px;border-radius:5px;background:#16202f;margin-top:8px;overflow:hidden" title="Signal strength above the background noise"><div id="cw_meter" style="height:100%;width:0;background:var(--ok);transition:width .15s"></div></div>' +
-    '<div id="cw_out" aria-live="polite" style="margin-top:10px;min-height:150px;max-height:300px;overflow-y:auto;background:#0d1522;border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px;line-height:1.4;white-space:pre-wrap;word-break:break-word"></div>' +
+    '<div style="height:8px;border-radius:5px;background:var(--bg);margin-top:8px;overflow:hidden" title="Signal strength above the background noise"><div id="cw_meter" style="height:100%;width:0;background:var(--ok);transition:width .15s"></div></div>' +
+    '<div id="cw_out" aria-live="polite" style="margin-top:10px;min-height:150px;max-height:300px;overflow-y:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px;line-height:1.4;white-space:pre-wrap;word-break:break-word"></div>' +
     '<div id="cw_calls" class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"></div>' +
     '<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Tips for a clean decode</summary><div class="dim" style="font-size:12px;margin:6px 0;line-height:1.5">' +
     '<b>Phone near the radio:</b> set the radio to a comfortable volume, put the phone mic about 2 to 4 inches from the speaker, and keep the room quiet. Watch the meter: it should jump when a signal keys.<br>' +
@@ -232,7 +241,7 @@
     '<b>Reading the text:</b> dim characters are best guesses, and an underscore means the pattern did not match a letter. Strong, steady, machine-sent code decodes best. Hand-sent code in noise or fading will have errors, so always confirm a callsign by ear before you log it.<br>' +
     'Audio is processed on this device only and is never recorded or sent anywhere. Listening stops when you leave this tab.</div></details>';
 
-  var ctx = null, stream = null, src = null, bus = null, ana = null, proc = null, mute = null, dec = null, running = false, rafT = 0, tick = 0, testSrc = null,
+  var gainN = null, ctx = null, stream = null, src = null, bus = null, ana = null, proc = null, mute = null, dec = null, running = false, rafT = 0, tick = 0, testSrc = null,
       fbuf = null, lastCand = 0, candN = 0, mx = 0, startedAt = 0, lastSample = 0, wf = null, wfimg = null, outText = "", lastWasSpace = true;
   var out = $("cw_out"), cv = $("cw_cv"), lastPM = 0;
 
@@ -250,6 +259,8 @@
   }
   function applySettings() {
     $("cw_hz").value = C.tone; $("cw_auto").checked = !!C.auto; $("cw_bw").value = String(C.bw); $("cw_sq").value = String(C.sq);
+    $("cw_gain").value = C.gain; $("cw_gv").textContent = (C.gain > 0 ? "+" : "") + C.gain + " dB"; $("cw_as").checked = !!C.as;
+    if (gainN) gainN.gain.value = Math.pow(10, C.gain / 20);
     $("cw_wa").value = C.wa ? "1" : "0"; $("cw_wpm").value = C.wpm; $("cw_wpm").style.display = C.wa ? "none" : "";
     if (dec) { dec.f = C.tone; dec.setBw(C.bw); dec.sq = C.sq; dec.auto = !!C.wa; dec.wpm = C.wpm; dec.learn(); if (!(dec.dit > 0)) dec.dit = 80; }
     shownTone();
@@ -325,7 +336,8 @@
       tick = now;
       $("cw_rd").textContent = dec && dec.sig ? dec.wpmNow() + " WPM" : "";
       var s = "Listening";
-      if (mx > 0.98) s = "Too loud: turn the volume down"; else if (now - startedAt > 4000 && mx < 0.004) s = "No sound heard. Check the input";
+      var lv = $("cw_lvl"); lv.style.width = clamp(mx, 0, 1) * 100 + "%"; lv.style.background = mx > 0.95 ? "var(--bad)" : mx > 0.7 ? "#e3b341" : "var(--ok)";
+      if (mx > 0.99 && dec && !dec.sig) s = "Input is clipping. Lower the radio volume or the gain"; else if (now - startedAt > 4000 && mx < 0.004) s = "No sound heard. Check the input";
       else if (dec && !dec.sig) s = "Listening. No clear signal"; else if (dec) s = "Decoding";
       status(s); mx = 0;
     }
@@ -335,7 +347,7 @@
   /* audio graph */
   function build(sr) {
     var AC = window.AudioContext || window.webkitAudioContext;
-    ctx = new AC(); bus = ctx.createGain();
+    ctx = new AC(); bus = ctx.createGain(); gainN = ctx.createGain(); gainN.gain.value = Math.pow(10, (C.gain || 0) / 20); gainN.connect(bus);
     ana = ctx.createAnalyser(); ana.fftSize = 8192; ana.smoothingTimeConstant = 0.4; ana.minDecibels = -120;
     proc = ctx.createScriptProcessor(2048, 1, 1); mute = ctx.createGain(); mute.gain.value = 0;
     dec = new Dec(ctx.sampleRate, onChar); applySettings();
@@ -370,7 +382,7 @@
     navigator.mediaDevices.getUserMedia({ audio: a }).then(function (s) {
       stream = s; build();
       if (ctx.state === "suspended") ctx.resume();
-      src = ctx.createMediaStreamSource(s); src.connect(bus);
+      src = ctx.createMediaStreamSource(s); src.connect(gainN);
       begin(); fillDevices();
     }).catch(function (e) {
       var n = e && e.name;
@@ -386,11 +398,11 @@
     if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
     try { if (proc) proc.onaudioprocess = null; } catch (e) {}
     if (ctx) { try { ctx.close(); } catch (e) {} }
-    ctx = src = bus = ana = proc = mute = null; fbuf = null;
+    ctx = src = bus = gainN = ana = proc = mute = null; fbuf = null;
     if (dec) { dec.endChar(); }
     dec = null;
     $("cw_go").textContent = "Start listening"; $("cw_go").classList.add("on");
-    $("cw_lamp").style.background = "#33404f"; $("cw_meter").style.width = "0"; $("cw_rd").textContent = "";
+    $("cw_lamp").style.background = "#33404f"; $("cw_meter").style.width = "0"; $("cw_lvl").style.width = "0"; $("cw_rd").textContent = "";
     if (was) status("Stopped");
     shownTone();
   }
@@ -407,6 +419,8 @@
   $("cw_go").onclick = function () { running ? stop() : start(); };
   $("cw_test").onclick = selfTest;
   $("cw_dev").onchange = function () { C.dev = this.value; save(); if (running && stream) start(); };
+  $("cw_gain").oninput = function () { C.gain = +this.value; save(); applySettings(); };
+  $("cw_as").onchange = function () { C.as = this.checked; save(); };
   $("cw_hz").onchange = function () { var v = parseFloat(this.value); if (v > 0) setTone(v, true); else shownTone(); };
   $("cw_auto").onchange = function () { C.auto = this.checked; save(); };
   $("cw_bw").onchange = function () { C.bw = +this.value; save(); applySettings(); };
@@ -418,5 +432,5 @@
   });
   applySettings();
 
-  window.CW = { feed: function (s) { s.split("").forEach(function (c) { onChar(c, false); }); }, stop: stop, start: start, selfTest: selfTest, Dec: Dec, gen: gen, text: function () { return outText; }, dbg: function () { return dec && { f: dec.f, pk: dec.pk, fl: dec.fl, env: dec.env, snr: dec.snr, sig: dec.sig, st: dec.st, nf: dec.nf, dit: dec.dit, sq: dec.sq, sr: dec.sr, pm: lastPM, ring: dec.ring.slice(-12).map(Math.round), thr: dec.thr, wthr: dec.wthr, auto: dec.auto, wpm: dec.wpm, bw: 1 / dec.a, state: ctx && ctx.state }; } };
+  window.CW = { MORSE: MORSE, REV: REV, enter: function () { if (C.as && !running) start(); }, feed: function (s) { s.split("").forEach(function (c) { onChar(c, false); }); }, stop: stop, start: start, selfTest: selfTest, Dec: Dec, gen: gen, text: function () { return outText; }, dbg: function () { return dec && { f: dec.f, pk: dec.pk, fl: dec.fl, env: dec.env, snr: dec.snr, sig: dec.sig, st: dec.st, nf: dec.nf, dit: dec.dit, sq: dec.sq, sr: dec.sr, pm: lastPM, ring: dec.ring.slice(-12).map(Math.round), thr: dec.thr, wthr: dec.wthr, auto: dec.auto, wpm: dec.wpm, bw: 1 / dec.a, state: ctx && ctx.state }; } };
 })();

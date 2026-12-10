@@ -1,34 +1,28 @@
-# Zulu Shack + Field Text (combined prototype)
+# Zulu Shack Combo
 
-Zulu Shack (clock, propagation, spots, satellites, log) with Field Text (acoustic 2-FSK text messaging) added as the **Msgs** tab.
+One offline-first web app for ham radio, hosted on GitHub Pages.
 
-## Layout
-- `index.html`, `sw.js`, `manifest.webmanifest`, icons: Zulu Shack (the parent app)
-- `fieldtext/`: Field Text v0.8. Also runs on its own at `/fieldtext/`
+Live site: https://kf5wzd.github.io/zulu-shack-combo/
 
-## How they connect
-- One callsign: Field Text reads it from Zulu Shack (change it under More > Settings).
-- Incoming Field Text message while you're on another tab: a toast offers View / Log QSO.
-- In any conversation, **Log QSO in Zulu Shack** opens the log form pre-filled (call, mode DIGI, comment). Enter the frequency and save.
-- Field Text keeps receiving in the background while you use other tabs.
+## Everything that belongs in the repo (all at the repo root)
 
-## Deploy for testing (GitHub Pages)
-1. New repo, upload these files at the repo root.
-2. Settings > Pages > Deploy from branch > `main` / root.
-3. Open the https URL (microphone needs https).
-4. Phone: Share > Add to Home Screen (iOS) or Install app (Android/Chrome).
+| File or folder | What it is |
+|---|---|
+| `index.html` | The main app. Changes with almost every release. |
+| `sw.js` | Offline support. Upload it whenever a release says so. |
+| `cw.js` | CW tab: Morse decoder. |
+| `train.js` | Train tab: Morse copy and sending practice. |
+| `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` | Install-to-home-screen files. Rarely change. |
+| `fieldtext/` | Msgs tab (text messaging over radio audio): `index.html`, `app.js`, `styles.css`. |
+| `README.md` | This file. |
 
-## Test checklist
-- [ ] Sign in, open Msgs: callsign shows, no second login
-- [ ] Change callsign in Settings, reopen Msgs: updates
-- [ ] Radio tab: test tones, transmit test packet (dummy load / low level)
-- [ ] Two devices: send a message, decode on the other, ACK comes back
-- [ ] RX toast appears while on Main tab; Log QSO pre-fills
-- [ ] Airplane mode: both halves still load (reload once online first)
-- [ ] iPhone/iPad Safari: mic permission, audio output, installed-PWA behavior
+## Tabs
+Main, Spots, Sat, Log, Activate, Parks, Msgs, CW, Train, Planes, More.
 
-## Known limits (prototype)
-- Field Text still uses ScriptProcessor for RX (deprecated; AudioWorklet is a later task).
-- Field Text demo conversations are still seeded.
-- Red night mode doesn't reach the Msgs tab yet.
-- No encryption; manual PTT only. Check your privileges before transmitting.
+## Updating
+1. Each release lists which files changed. Upload only those, replacing the old ones.
+2. Upload `index.html` last.
+3. Open the app. A banner appears when a new version is ready. Tap **Update now**.
+
+## Not in the repo
+`aircraft-relay.js` is the Cloudflare Worker code behind the Planes tab. It lives in your Cloudflare account, so keep a copy somewhere safe but do not upload it to GitHub Pages.
