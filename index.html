@@ -91,7 +91,7 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 [data-k=set] .grid,[data-k=stn] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}[data-k=set] input,[data-k=set] select,[data-k=stn] input,[data-k=stn] select{width:100%;min-width:0}
 [data-k=bands]{order:1}[data-k=freq]{order:2}[data-k=set]{order:3}[data-k=stn]{order:4}[data-k=links]{order:5}
 </style>
-<script>var APP_VERSION="1.3.0",APP_NOTES="New Parks tab finds POTA parks near you on the map, with offline park lists.";</script>
+<script>var APP_VERSION="1.3.1",APP_NOTES="Local time, sunrise and sunset now follow the location you save in Settings.";</script>
 </head>
 <body>
 <main id="gate" style="display:none">
@@ -341,13 +341,26 @@ var p2=function(n){return String(n).padStart(2,"0")};
 function fmt(d,utc,h12){var h=utc?d.getUTCHours():d.getHours(),m=utc?d.getUTCMinutes():d.getMinutes(),s=utc?d.getUTCSeconds():d.getSeconds(),sf="";
  if(h12){sf=h>=12?" PM":" AM";h=h%12||12}else h=p2(h);return h+":"+p2(m)+":"+p2(s)+sf}
 var ST={el:null},SAT=null,TRK=null,GT=null,TRX=null,MV=null,mvMoved=0,AL={kp:"",xr:""},SOL={sfi:null,kp:null},openB=null;
+/* ---------- location time zone ---------- */
+var LTZ={z:"",est:false,busy:0};
+function ltzKey(){var la=parseFloat(D.lat),lo=parseFloat(D.lon);return isNaN(la)||isNaN(lo)?"":la.toFixed(2)+","+lo.toFixed(2)}
+function tzOff(z,d){try{var o={};new Intl.DateTimeFormat("en-US",{timeZone:z,hourCycle:"h23",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric",second:"numeric"}).formatToParts(d).forEach(function(x){o[x.type]=x.value});return Math.round((Date.UTC(+o.year,+o.month-1,+o.day,+o.hour%24,+o.minute,+o.second)-Math.floor(d.getTime()/1000)*1000)/6e4)}catch(e){return-d.getTimezoneOffset()}}
+function ltzNow(){var k=ltzKey(),dev=Intl.DateTimeFormat().resolvedOptions().timeZone||"";if(!k)return{z:dev,est:false,dev:true};
+ if(D.ltz&&D.ltz.k===k&&D.ltz.z)return{z:D.ltz.z,est:false,dev:D.ltz.z===dev};
+ var lo=parseFloat(D.lon),n=new Date(),dm=-n.getTimezoneOffset();if(Math.abs(dm/60-lo/15)<=1)return{z:dev,est:false,dev:true};
+ var h=Math.max(-12,Math.min(14,Math.round(lo/15)));return{z:h===0?"Etc/UTC":"Etc/GMT"+(h>0?"-":"+")+Math.abs(h),est:true,dev:false,lbl:"UTC"+(h>=0?"+":"−")+Math.abs(h)}}
+function ltzLookup(){var k=ltzKey();if(!k||(D.ltz&&D.ltz.k===k&&D.ltz.z)||LTZ.busy===k)return;LTZ.busy=k;var p=k.split(",");
+ fetch("https://api.open-meteo.com/v1/forecast?latitude="+p[0]+"&longitude="+p[1]+"&current=temperature_2m&timezone=auto").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){if(!j||!j.timezone)throw 0;try{new Intl.DateTimeFormat("en-US",{timeZone:j.timezone})}catch(e){throw 0}
+  if(ltzKey()===k){D.ltz={k:k,z:j.timezone};save();tick();sunmap()}}).catch(function(){}).then(function(){if(LTZ.busy===k)LTZ.busy=0})}
+function ltzOff(d){return tzOff(ltzNow().z,d)}
 function tick(){var d=new Date();
  $("utc").textContent=fmt(d,true,false);
  $("utcd").textContent=d.toUTCString().slice(0,16);
- $("loc").textContent=fmt(d,false,D.h12);
- $("locd").textContent=d.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
- $("loclbl").textContent="Local · "+(Intl.DateTimeFormat().resolvedOptions().timeZone||"");
- var om=-d.getTimezoneOffset(),oa=Math.abs(om),oh=Math.floor(oa/60),omin=oa%60;
+ var lz=ltzNow(),om=tzOff(lz.z,d),sh=new Date(d.getTime()+om*6e4);
+ $("loc").textContent=fmt(sh,true,D.h12);
+ $("locd").textContent=sh.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
+ $("loclbl").textContent="Local \u00b7 "+(lz.lbl?lz.lbl+" (estimated)":lz.z.replace(/_/g," "))+(lz.est&&!lz.lbl?" (estimated)":"");
+ var oa=Math.abs(om),oh=Math.floor(oa/60),omin=oa%60;
  $("off").textContent=om===0?"Same as UTC":(om<0?"−":"+")+oh+(omin?":"+p2(omin):"")+(oh===1&&!omin?" hour":" hours")+" from UTC";
  var now=Date.now();
  
@@ -377,7 +390,7 @@ function fail(){var c=null;try{c=JSON.parse(localStorage.getItem("hc_wx")||"null
  $("wx").textContent="Weather unavailable";
  $("wx2").textContent="Needs a network connection and a lat/lon in Settings. Some hosts (including this preview) block outside requests; hosted or downloaded copies work."}
 function weather(){
- sunmap();beam();satCalc();gtDraw();radar();fcast();
+ ltzLookup();sunmap();beam();satCalc();gtDraw();radar();fcast();
  $("wsrc").textContent=SRC[D.src]||"";
  $("grid").textContent=D.lat&&D.lon?"Grid "+grid(D.lat,D.lon)+"  ·  "+(+D.lat).toFixed(2)+", "+(+D.lon).toFixed(2):"Set lat/lon in Settings for weather and grid square";
  var F=D.u==="F";
@@ -470,7 +483,7 @@ function sunmap(){
  var now=new Date(),s=sun(now.getTime()),um=now.getUTCHours()*60+now.getUTCMinutes()+now.getUTCSeconds()/60,slon=(((720-um-s.eot)/4+540)%360+360)%360-180,R=Math.PI/180;
  var lat=parseFloat(D.lat),lon=parseFloat(D.lon),has=!isNaN(lat)&&!isNaN(lon);
  ST.el=has?Math.asin(Math.sin(lat*R)*Math.sin(s.dec)+Math.cos(lat*R)*Math.cos(s.dec)*Math.cos((lon-slon)*R))/R:null;
- if(has){var cl=(Math.cos(90.833*R)-Math.sin(lat*R)*Math.sin(s.dec))/(Math.cos(lat*R)*Math.cos(s.dec)),off=-now.getTimezoneOffset();
+ if(has){var cl=(Math.cos(90.833*R)-Math.sin(lat*R)*Math.sin(s.dec))/(Math.cos(lat*R)*Math.cos(s.dec)),off=ltzOff(now);
   $("sunloc").textContent=lat.toFixed(2)+", "+lon.toFixed(2);
   if(cl>1||cl<-1){$("sr").textContent=$("ss").textContent=cl>1?"Sun stays down":"Sun stays up";$("sr2").textContent=$("ss2").textContent="";$("dlen").textContent=cl>1?"0h":"24h"}
   else{var H=Math.acos(cl)/R,r=720-4*(lon+H)-s.eot,t=720-4*(lon-H)-s.eot,dm=Math.round(8*H);
@@ -588,7 +601,7 @@ function satCalc(){if(!SAT)return;var box=$("sat_list");
    else if(cur){if(cur.max>=10||cur.ip){all.push(cur);c++}cur=null;if(c>=6)break}}
   if(cur&&(cur.max>=10||cur.ip))all.push(cur)});
  all.sort(function(a,b){return a.aos-b.aos});SAT.pass=all.slice(0,24);
- var f=function(d){return hm(d.getUTCHours()*60+d.getUTCMinutes(),1)+" / "+hm(d.getHours()*60+d.getMinutes())},cn=function(a){return Math.round(a)+"° "+CP[Math.round(a/22.5)%16]};
+ var f=function(d){return hm(d.getUTCHours()*60+d.getUTCMinutes(),1)+" / "+hm((d.getUTCHours()*60+d.getUTCMinutes()+ltzOff(d))%1440)},cn=function(a){return Math.round(a)+"° "+CP[Math.round(a/22.5)%16]};
  box.innerHTML=SAT.pass.length?SAT.pass.map(function(p,i){var dd=p.aos.toDateString()!==new Date().toDateString()?p.aos.toLocaleDateString([],{weekday:"short"})+" ":"";
   return'<div data-p="'+i+'" style="padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);cursor:pointer"><b>'+sl(p.n)+'</b>'+(p.ip?' <span style="color:var(--ok)">in progress</span>':'')+'<div class="dim" style="font-size:13px">'+dd+f(p.aos)+' · '+Math.max(1,Math.round((p.los-p.aos)/60000))+' min · max '+Math.round(p.max)+'°</div><div class="dim" style="font-size:13px">Rises '+cn(p.aaz)+' → sets '+cn(p.laz)+'</div></div>'}).join(""):'<div class="dim">No passes above 10° in the next 24 hours for your selected satellites.</div>'}
 $("sat_add").onchange=function(){var v=this.value;if(!v)return;D.sats=(D.sats||[]).concat(v).slice(0,10);save();satUI();satCalc()};
