@@ -49,6 +49,7 @@ main{max-width:1200px;margin:0 auto;padding:14px;display:grid;gap:12px}
 @media(max-width:640px){#tabs{overflow-x:auto;scrollbar-width:none}#tabs button{flex:1 0 auto;padding:10px 12px;white-space:nowrap}}
 #app[data-t=air]{grid-template-columns:minmax(0,1fr);max-width:820px}
 #app[data-t=act]{grid-template-columns:minmax(0,1fr);max-width:820px}
+#app[data-t=park]{grid-template-columns:minmax(0,1fr);max-width:820px}
 #av_card input,#av_card select{width:100%;min-width:0}
 #av_card .f12{font-size:12px;color:var(--dim);margin-bottom:2px}
 #vbar{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:0 2px -4px}
@@ -90,7 +91,7 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 [data-k=set] .grid,[data-k=stn] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}[data-k=set] input,[data-k=set] select,[data-k=stn] input,[data-k=stn] select{width:100%;min-width:0}
 [data-k=bands]{order:1}[data-k=freq]{order:2}[data-k=set]{order:3}[data-k=stn]{order:4}[data-k=links]{order:5}
 </style>
-<script>var APP_VERSION="1.2.0",APP_NOTES="New Activate tab for POTA activations, with its own log, merge, and POTA-ready export.";</script>
+<script>var APP_VERSION="1.3.0",APP_NOTES="New Parks tab finds POTA parks near you on the map, with offline park lists.";</script>
 </head>
 <body>
 <main id="gate" style="display:none">
@@ -114,7 +115,7 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 <div id="vbar"><span class="lbl">Zulu Shack</span><span id="ver" title="App version"></span></div>
 <div id="upd" style="display:none"><span id="upd_t" style="flex:1;min-width:180px"></span><button id="upd_go" class="on">Update now</button><button id="upd_x">Later</button></div>
 <div id="alert" class="alert" style="display:none"></div>
-<div id="tabs"><button data-t="main">Main</button><button data-t="prop">Prop &amp; Map</button><button data-t="sat">Satellites</button><button data-t="log">Log</button><button data-t="act">Activate</button><button data-t="msg">Msgs</button><button data-t="air">Planes</button><button data-t="more">More</button></div>
+<div id="tabs"><button data-t="main">Main</button><button data-t="prop">Prop &amp; Map</button><button data-t="sat">Satellites</button><button data-t="log">Log</button><button data-t="act">Activate</button><button data-t="park">Parks</button><button data-t="msg">Msgs</button><button data-t="air">Planes</button><button data-t="more">More</button></div>
 <div class="card">
  <div class="row"><div><div class="lbl" style="margin-bottom:2px">Zulu Shack</div><h1 id="cs">KF5WZD</h1></div><span><button id="rd">Red mode</button> <button id="h12">24h</button></span></div>
  <div class="lbl" style="margin-top:8px">UTC</div>
@@ -236,8 +237,8 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
  <div id="av_setup">
   <div class="dim" style="font-size:13px;margin:6px 0 10px">Start an activation when you reach the park. It keeps its own log, works with no signal, and you can merge it into your main log whenever you like.</div>
   <div class="grid">
-   <div><div class="f12">Park number(s)</div><input id="av_park" placeholder="K-1234  (two-fer: K-1234, K-5678)" autocomplete="off"></div>
-   <div><div class="f12">&nbsp;</div><button id="av_look" style="width:100%">Look up park</button></div>
+   <div><div class="f12">Park number(s)</div><input id="av_park" placeholder="US-1234  (two-fer: US-1234, US-5678)" autocomplete="off"></div>
+   <div><div class="f12">&nbsp;</div><button id="av_look" style="width:100%">Look up park</button></div><div><div class="f12">&nbsp;</div><button id="av_near" style="width:100%">Parks near me</button></div>
   </div>
   <div class="dim" id="av_pinfo" style="font-size:13px;margin:6px 0"></div>
   <div class="grid">
@@ -260,7 +261,7 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
    <div><div class="f12">Their name</div><input id="av_nm" autocomplete="off"></div>
    <div><div class="f12">Frequency (MHz)</div><input id="av_f" inputmode="decimal"></div>
    <div><div class="f12">Mode</div><select id="av_m"></select></div>
-   <div><div class="f12">Their park (park-to-park)</div><input id="av_p2p" placeholder="K-4567" autocomplete="off"></div>
+   <div><div class="f12">Their park (park-to-park)</div><input id="av_p2p" placeholder="US-4567" autocomplete="off"></div>
    <div><div class="f12">Time (UTC, HH:MM)</div><input id="av_t" inputmode="numeric" placeholder="auto"></div>
    <div style="grid-column:1/-1"><div class="f12">Comment</div><input id="av_cm" data-nocaps autocomplete="off"></div>
   </div>
@@ -272,6 +273,18 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
  </div>
  <details id="av_pd" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Past activations <span id="av_pc" class="dim"></span></summary><div id="av_past" style="display:grid;gap:6px;margin-top:8px"></div></details>
 </div>
+
+<div class="card" id="pk_card"><div class="row"><span class="lbl">POTA parks near you</span><span class="dim" id="pk_src" style="font-size:12px"></span></div>
+ <div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><select id="pk_r"></select><button id="pk_go">Refresh parks</button><button id="pk_fit">Zoom to range</button></div>
+ <input id="pk_q" data-nocaps autocomplete="off" placeholder="Search by park name or number" style="width:100%;margin-top:8px">
+ <div id="pk_mapbox" style="margin-top:8px"></div>
+ <div class="dim" id="pk_n" style="font-size:13px;margin-top:6px;text-align:center"></div>
+ <div class="dim" id="pk_hint" style="font-size:12px;text-align:center;margin-top:2px"></div>
+ <div id="pk_sel"></div>
+ <button id="pk_lt" type="button" aria-expanded="true" style="display:flex;width:100%;justify-content:space-between;align-items:center;margin-top:10px;padding:8px 12px"><span>Parks list <b id="pk_lc">0</b></span><span id="pk_la">▾</span></button>
+ <div id="pk_list" style="display:grid;gap:4px;margin-top:8px"></div>
+ <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Offline use</summary><div class="dim" style="font-size:12px;margin:6px 0">Park lists are saved on this device as you use them, so parks you have already looked up work with no signal. Before a trip, save every US state in one go (about 1 to 2 MB, so use Wi-Fi).</div><button id="pk_all">Save all US parks on this device</button><div class="dim" id="pk_amsg" style="font-size:12px;margin-top:4px"></div></details>
+ <div class="dim" style="font-size:11px;margin-top:8px"><span style="color:#35a957">▲</span> park · <span style="color:#ff9f43">●</span> activator on air now (from live spots). Park data from <a target="_blank" rel="noopener" href="https://pota.app" style="color:var(--acc)">POTA</a>. Simple map with state borders. Distances are straight-line.</div></div>
 
 <div class="card" id="ac_card"><div class="row"><span class="lbl">Aircraft nearby</span><span class="dim" id="ac_src" style="font-size:12px"></span></div>
  <div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><select id="ac_r"><option value="25">25 nm · 29 mi</option><option value="50">50 nm · 58 mi</option><option value="100" selected>100 nm · 115 mi</option><option value="150">150 nm · 173 mi</option><option value="250">250 nm · 288 mi</option><option value="500">500 nm · 575 mi</option><option value="1000">1,000 nm · 1,151 mi</option><option value="us">Entire US</option></select><button id="ac_go">Refresh</button><button id="ac_fit">Zoom to range</button><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="ac_auto" checked style="width:auto;padding:0"> Auto</label></div>
@@ -465,7 +478,7 @@ function sunmap(){
    $("dlen").textContent=Math.floor(dm/60)+"h "+p2(dm%60)+"m"}}
  else{$("sunloc").textContent="Set a location"}
  var c=$("map"),x=c.getContext("2d"),W=c.width,Hh=c.height,i;
- var mv=MV||{x0:0,y0:0,k:1},k=mv.k;x.setTransform(1,0,0,1,0,0);x.fillStyle="#172233";x.fillRect(0,0,W,Hh);x.setTransform(k,0,0,k,-mv.x0*k,-mv.y0*k);pl(x,W,Hh,LAND||[],"#3a5a8c");pl(x,W,Hh,SEAS||[],"#172233");x.setTransform(1,0,0,1,0,0);if(acOn())acBorders(x,W,Hh,mv,k);else if(typeof mapTiles==="function")mapTiles(x,W,Hh,mv,k);
+ var mv=MV||{x0:0,y0:0,k:1},k=mv.k;x.setTransform(1,0,0,1,0,0);x.fillStyle="#172233";x.fillRect(0,0,W,Hh);x.setTransform(k,0,0,k,-mv.x0*k,-mv.y0*k);pl(x,W,Hh,LAND||[],"#3a5a8c");pl(x,W,Hh,SEAS||[],"#172233");x.setTransform(1,0,0,1,0,0);if(acOn()||pkOn())acBorders(x,W,Hh,mv,k);else if(typeof mapTiles==="function")mapTiles(x,W,Hh,mv,k);
  var sd=Math.sin(s.dec),cd=Math.cos(s.dec),st=2;
  for(var yy=0;yy<Hh;yy+=st)for(var xx=0;xx<W;xx+=st){var la=(90-((yy+st/2)/k+mv.y0)/Hh*180)*R,lo=(((xx+st/2)/k+mv.x0)/W*360-180-slon)*R,el=Math.asin(Math.sin(la)*sd+Math.cos(la)*cd*Math.cos(lo))/R;
   if(el<0){x.fillStyle="rgba(8,14,26,"+(.62*Math.min(1,-el/14)).toFixed(2)+")";x.fillRect(xx,yy,st,st)}
@@ -473,7 +486,7 @@ function sunmap(){
  x.strokeStyle="rgba(219,229,240,.12)";x.lineWidth=1;
  var nl=k>=3?36:12,na=k>=3?18:6;for(i=1;i<nl;i++){var gx=(i*W/nl-mv.x0)*k;x.beginPath();x.moveTo(gx,0);x.lineTo(gx,Hh);x.stroke()}
  for(i=1;i<na;i++){var gy=(i*Hh/na-mv.y0)*k;x.beginPath();x.moveTo(0,gy);x.lineTo(W,gy);x.stroke()}
- if(acOn()){acPins(x,W,Hh,mv,k)}else{if(typeof spTrace==="function")spTrace(x,W,Hh,mv,k);if(typeof spPins==="function")spPins(x,W,Hh)}x.globalAlpha=1;
+ if(acOn()){acPins(x,W,Hh,mv,k)}else if(pkOn()){pkPins(x,W,Hh,mv,k)}else{if(typeof spTrace==="function")spTrace(x,W,Hh,mv,k);if(typeof spPins==="function")spPins(x,W,Hh)}x.globalAlpha=1;
  function dot(la,lo,col,rad){x.beginPath();x.arc(((lo+180)/360*W-mv.x0)*k,((90-la)/180*Hh-mv.y0)*k,rad,0,7);x.fillStyle=col;x.fill();x.strokeStyle="#fff";x.lineWidth=2;x.stroke()}
  dot(s.dec/R,slon,"#f2c879",10);if(has)dot(lat,lon,"#7fb2e5",9);
  $("mapinfo").textContent="Updated "+hm(um,1)+(k>1.01?" \u00b7 "+k.toFixed(1)+"\u00d7":"");bands()}
@@ -793,7 +806,7 @@ $("sp_add").onclick=adOpen;$("sp_a").value=String(D.spa||180);$("sp_a").onchange
 $("sp_c").onclick=function(){SP.col=SP.col==="band"?"mode":"band";D.spc=SP.col;save();spRender()};
 $("sp_list").onclick=function(e){var r=e.target.closest("[data-i]");if(!r)return;var s=SP.vis[+r.dataset.i];SP.sel=s;if(s.la!=null){D.tgt=s.la.toFixed(2)+","+s.lo.toFixed(2);save();$("bm_in").value=D.tgt;beam();gtShow(grid(s.la,s.lo));$("map_pin").textContent=s.call+" \u00b7 "+(s.f/1e6).toFixed(3)+" MHz \u00b7 "+s.mode+spHdg(s)+" \u00b7 aimed in Beam heading"}spRender()};
 (function(){var cv=$("map");cv.style.cursor="pointer";cv.insertAdjacentHTML("afterend",'<div class="dim" id="map_pin" style="font-size:13px;margin-top:6px;min-height:18px"></div>');
- cv.onclick=function(e){if(acOn()){if(mvMoved>6)return;var r0=cv.getBoundingClientRect();acMapPick((e.clientX-r0.left)/r0.width*cv.width,(e.clientY-r0.top)/r0.height*cv.height);return}if(mvMoved>6||!SP||!SP.vis.length)return;var mv=MV||{x0:0,y0:0,k:1};var r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*cv.width,y=(e.clientY-r.top)/r.height*cv.height,best=null,bd=1e9;
+ cv.onclick=function(e){if(pkOn()){if(mvMoved>6)return;var r1=cv.getBoundingClientRect();pkMapPick((e.clientX-r1.left)/r1.width*cv.width,(e.clientY-r1.top)/r1.height*cv.height);return}if(acOn()){if(mvMoved>6)return;var r0=cv.getBoundingClientRect();acMapPick((e.clientX-r0.left)/r0.width*cv.width,(e.clientY-r0.top)/r0.height*cv.height);return}if(mvMoved>6||!SP||!SP.vis.length)return;var mv=MV||{x0:0,y0:0,k:1};var r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*cv.width,y=(e.clientY-r.top)/r.height*cv.height,best=null,bd=1e9;
   SP.vis.forEach(function(s){if(s.la==null)return;var d=s._x==null?1e9:Math.hypot(s._x-x,s._y-y);if(d<bd){bd=d;best=s}});
   if(best&&bd<28){SP.sel=best;$("map_pin").textContent=best.call+" \u00b7 "+(best.f/1e6).toFixed(3)+" MHz \u00b7 "+best.mode+spHdg(best)+" \u00b7 "+best.src+(best.ref?" "+best.ref:"");spRender()}}})();
 (function(){var cv=$("map"),Pt={},d0=0,raf=0,rg={"N. America":[-170,-50,5,75],"S. America":[-85,-30,-58,14],"Europe":[-15,45,33,72],"Africa":[-20,55,-37,38],"Asia":[55,150,0,65],"Oceania":[105,180,-50,5]};
@@ -1150,8 +1163,8 @@ function freqRef(){
  return'<div class="card" id="freqref"><div class="lbl">Frequency reference</div><div class="dim" style="font-size:12px;margin-top:4px">Tap a heading to open it. Dial frequencies in MHz. Verify against current band plans before transmitting.</div>'
   +sec("Time signals (HF)",time)+sec("Digital modes: FT8, FT4, WSPR",dig)+sec("QRP calling frequencies",qrp)+sec("VHF and UHF calling",vhf)+sec("Emergency and nets",nets)
   +note('Time signal sources: NIST, SWLing Post (May 2026), National Time Service Center (China). <a target="_blank" rel="noopener" href="https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/wwv-and-wwvh-broadcast-outages" style="color:var(--acc)">NIST WWV outage log</a>')+'</div>'}
-var TABS={ft_frame:["msg","ft"],av_card:["act","act"],ac_list:["air","air"],utc:["main","clock"],wx:["main","wx"],jd_d:["main","tz"],sunloc:["main","sun"],sfi:["prop","solar"],map:["prop","map"],gt_in:["prop","grid"],sp_list:["prop","spots"],bands:["more","bands"],sat_list:["sat","passes"],trk_go:["sat","trk"],s_call:["more","set"],ls_nm:["more","stn"],lg_list:["log","lgmain"],lg_st_b:["log","lgtools"]};
-function showTab(t){D.tab=t;save();if(t==="msg")ftSync();if(t==="air")acShow();else acLeave();if(t==="act")avShow();$("app").dataset.t=t;glDraw();spMaybe();if(t==="log"&&typeof lgRender==="function")lgRender();document.querySelectorAll("#app .card").forEach(function(c){c.style.display=c.dataset.tab===t?"":"none"});Array.prototype.forEach.call($("tabs").children,function(b){b.classList.toggle("on",b.dataset.t===t)})}
+var TABS={ft_frame:["msg","ft"],pk_card:["park","park"],av_card:["act","act"],ac_list:["air","air"],utc:["main","clock"],wx:["main","wx"],jd_d:["main","tz"],sunloc:["main","sun"],sfi:["prop","solar"],map:["prop","map"],gt_in:["prop","grid"],sp_list:["prop","spots"],bands:["more","bands"],sat_list:["sat","passes"],trk_go:["sat","trk"],s_call:["more","set"],ls_nm:["more","stn"],lg_list:["log","lgmain"],lg_st_b:["log","lgtools"]};
+function showTab(t){D.tab=t;save();if(t==="msg")ftSync();if(t==="park")pkShow();else pkLeave();if(t==="air")acShow();else acLeave();if(t==="act")avShow();$("app").dataset.t=t;glDraw();spMaybe();if(t==="log"&&typeof lgRender==="function")lgRender();document.querySelectorAll("#app .card").forEach(function(c){c.style.display=c.dataset.tab===t?"":"none"});Array.prototype.forEach.call($("tabs").children,function(b){b.classList.toggle("on",b.dataset.t===t)})}
 Object.keys(TABS).forEach(function(id){var c=$(id).closest(".card");c.dataset.tab=TABS[id][0];if(TABS[id][1])c.dataset.k=TABS[id][1]});document.querySelector(".card.links").dataset.tab="more";document.querySelector(".card.links").dataset.k="links";document.querySelector(".card.links").insertAdjacentHTML("afterend",freqRef());$("freqref").dataset.tab="more";$("freqref").dataset.k="freq";
 $("tabs").onclick=function(e){var t=e.target.dataset.t;if(t)showTab(t)};
 if(D.gt)gtShow(D.gt);else gtDraw();radar();
@@ -1206,7 +1219,7 @@ function acBdLoad(){if(BD||BDS===2)return;var c=null;try{c=localStorage.getItem(
 function acBorders(x,W,Hh,mv,k){if(!BD)return;var U=acU();x.save();x.lineJoin="round";x.strokeStyle="rgba(219,229,240,.5)";x.lineWidth=1.1*U;
  BD.forEach(function(a){var n=a.length,pl=0,i,X,Y;x.beginPath();for(i=0;i<n;i+=2){X=((a[i]+180)/360*W-mv.x0)*k;Y=((90-a[i+1])/180*Hh-mv.y0)*k;if(i===0||Math.abs(a[i]-pl)>180)x.moveTo(X,Y);else x.lineTo(X,Y);pl=a[i]}x.stroke()});x.restore()}
 function acOn(){return!!(AC&&AC.on)}
-function acZmax(){return acOn()?512:16}
+function acZmax(){return acOn()||pkOn()?512:16}
 var ACP=["https://api.airplanes.live/v2/point/{la}/{lo}/{r}","https://api.adsb.lol/v2/point/{la}/{lo}/{r}","https://opendata.adsb.fi/api/v2/lat/{la}/lon/{lo}/dist/{r}"];
 function acRelay(){var r="";try{r=(localStorage.getItem("hc_relay")||"").trim()}catch(e){}return r.replace(/\/+$/,"")}
 function acWrap(u){var r=acRelay();return r?r+"/?u="+encodeURIComponent(u):u}
@@ -1262,10 +1275,12 @@ function acPins(x,W,Hh,mv,k){var la=parseFloat(D.lat),lo=parseFloat(D.lon),r=acR
  x.textAlign="left";x.textBaseline="middle";AC.vis.forEach(function(p,i){var sel=p.hex&&p.hex===AC.sel;if(!(sel||(AC.vis.length<=60&&(i<12||AC.vis.length<=25))))return;if(p._x<-40||p._x>W+40||p._y<-40||p._y>Hh+40)return;x.font=(sel?"bold "+Math.round(15*U):Math.round(11*U))+"px sans-serif";var lx=p._x+14*U,tw=x.measureText(p.cs).width;if(lx+tw>W-4)lx=p._x-14*U-tw;x.lineWidth=4*U;x.strokeStyle="rgba(10,16,26,.95)";x.strokeText(p.cs,lx,p._y);x.fillStyle="#fff";x.fillText(p.cs,lx,p._y)})}
 function acMapPick(px,py){var best=-1,bd=26*acU();AC.vis.forEach(function(p,i){var d=Math.hypot(p._x-px,p._y-py);if(d<bd){bd=d;best=i}});if(best>=0)acPick(best)}
 function acFit(){if(!acRad()&&window.acBox){window.acBox([-125,-66,24,50]);return}var la=parseFloat(D.lat),lo=parseFloat(D.lon);if(isNaN(la)||isNaN(lo)||!window.acBox)return;var r=acRad()*1.3,dl=r/60,dn=r/(60*Math.max(.2,Math.cos(la*Math.PI/180)));window.acBox([lo-dn,lo+dn,la-dl,la+dl])}
-function acEnter(){if(AC.on)return;var ids=["mz","ml","map","ml_at","map_pin"],ns=ids.map(function(i){return $(i)}).filter(Boolean);if(ns.length<5)return;
+function mapTo(box){var ids=["mz","ml","map","ml_at","map_pin"],ns=ids.map(function(i){return $(i)}).filter(Boolean);if(ns.length<5)return false;
  if(!AC.nodes){ns.sort(function(a,b){return a.compareDocumentPosition(b)&4?-1:1});AC.nodes=ns;AC.ref=ns[ns.length-1].nextSibling}
- var box=$("ac_mapbox");AC.nodes.forEach(function(n){box.appendChild(n)});$("map_pin").style.display="none";var cv=$("map"),la=parseFloat(D.lat);AC.h=cv.height;cv.height=isNaN(la)?cv.height:Math.round(cv.width/(2*Math.max(.25,Math.cos(la*Math.PI/180))));Array.prototype.forEach.call($("mz").querySelectorAll("[data-rg]"),function(b){b.style.display="none"});$("ml").style.display="none";$("ml_at").style.display="none";acBdLoad();AC.mv=MV;AC.on=true;acFit()}
-function acLeave(){if(!AC||!AC.on)return;AC.on=false;AC.nodes.forEach(function(n){AC.ref.parentNode.insertBefore(n,AC.ref)});$("map_pin").style.display="";if(AC.h)$("map").height=AC.h;Array.prototype.forEach.call($("mz").querySelectorAll("[data-rg]"),function(b){b.style.display=""});$("ml").style.display="";$("ml_at").style.display="";MV=AC.mv;sunmap()}
+ var bx=$(box);AC.nodes.forEach(function(n){bx.appendChild(n)});$("map_pin").style.display="none";var cv=$("map"),la=parseFloat(D.lat);AC.h=cv.height;cv.height=isNaN(la)?cv.height:Math.round(cv.width/(2*Math.max(.25,Math.cos(la*Math.PI/180))));Array.prototype.forEach.call($("mz").querySelectorAll("[data-rg]"),function(b){b.style.display="none"});$("ml").style.display="none";$("ml_at").style.display="none";acBdLoad();AC.mv=MV;return true}
+function mapBack(){AC.nodes.forEach(function(n){AC.ref.parentNode.insertBefore(n,AC.ref)});$("map_pin").style.display="";if(AC.h)$("map").height=AC.h;Array.prototype.forEach.call($("mz").querySelectorAll("[data-rg]"),function(b){b.style.display=""});$("ml").style.display="";$("ml_at").style.display="";MV=AC.mv;sunmap()}
+function acEnter(){pkLeave();if(AC.on)return;if(!mapTo("ac_mapbox"))return;AC.on=true;acFit()}
+function acLeave(){if(!AC||!AC.on)return;AC.on=false;mapBack()}
 function acPick(i){var p=AC.vis[i];if(!p)return;AC.sel=AC.sel===p.hex?null:p.hex;if(AC.sel)AC.lo=true;acRender()}
 function acShow(){acEnter();if(AC.lv!==acKey()||Date.now()-AC.at>10000)acFetch();else acRender();clearInterval(AC.iv);AC.iv=setInterval(function(){if(D.tab==="air"&&!document.hidden&&$("ac_auto").checked&&Date.now()-AC.at>=(acRad()>250||!acRad()?60000:15000))acFetch()},5000)}
 $("ac_rin").value=acRelay();
@@ -1321,7 +1336,7 @@ function avHint(){var a=avCur(),c=$("av_c").value.trim().toUpperCase(),h=$("av_h
  h.innerHTML=o;var b=$("av_usep");if(b)b.onclick=function(){$("av_p2p").value=sp.ref.split(",")[0].toUpperCase();avHint()}}
 function avLog(){var a=avCur();if(!a)return;var v=function(i){return $(i).value.trim()},c=v("av_c").toUpperCase(),f=parseFloat(v("av_f"));
  if(!c){avMsg("Enter the other station\u2019s callsign.");return}if(!(f>0)){avMsg("Enter the frequency in MHz.");return}
- var p2p=v("av_p2p").toUpperCase();if(p2p&&!avRefOk(p2p)){avMsg("A park-to-park number should look like K-4567.");return}
+ var p2p=v("av_p2p").toUpperCase();if(p2p&&!avRefOk(p2p)){avMsg("A park-to-park number should look like US-4567.");return}
  var old=AV.edit?a.q.filter(function(q){return q.id===AV.edit})[0]:null,base=old?old.t:(AV.t0||Date.now()),tm=/^(\d{1,2}):?(\d{2})$/.exec(v("av_t")),t=base;
  if(tm){var d=new Date(base);t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),+tm[1],+tm[2],d.getUTCSeconds())}else if(v("av_t")){avMsg("Time should look like 14:25 (UTC).");return}
  if(t>Date.now()+60000){avMsg("That time is in the future (UTC). POTA rejects future QSOs.");return}
@@ -1338,12 +1353,12 @@ function avRender(){var a=avCur();$("av_setup").style.display=a?"none":"";$("av_
  $("av_list").innerHTML=a.q.slice().sort(function(x,y){return y.t-x.t}).map(function(q){return'<div style="border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:var(--bg)"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b>'+esc(q.call)+"</b><span>"+esc(avBand(parseFloat(q.f)))+" "+esc(q.mode)+'</span><span class="dim" style="font-size:12px">'+esc(q.f)+" MHz</span>"+(q.p2p?'<span style="color:var(--ok);font-size:12px">P2P '+esc(q.p2p)+"</span>":"")+(dp[q.id]?'<span style="color:var(--utc);font-size:12px">dupe</span>':"")+(have[q.id]?'<span class="dim" style="font-size:12px">in main log \u2713</span>':"")+'<span class="dim" style="margin-left:auto;font-size:12px">'+avHm(q.t)+"Z \u00b7 "+esc(q.rs||"-")+"/"+esc(q.rr||"-")+"</span></div>"+(q.nm||q.cm?'<div class="dim" style="font-size:12px">'+esc([q.nm,q.cm].filter(Boolean).join(" \u00b7 "))+"</div>":"")+'<div style="margin-top:4px;display:flex;gap:6px"><button data-e="'+q.id+'" style="padding:2px 10px;font-size:12px">Edit</button><button data-x="'+q.id+'" style="padding:2px 10px;font-size:12px">Delete</button></div></div>'}).join("")||'<div class="dim" style="font-size:13px">No contacts yet. Log your first one above.</div>'}
 function avPast(){var l=AV.d.a.filter(function(a){return a.id!==AV.d.cur}),have=avMerged();$("av_pc").textContent=l.length?"("+l.length+")":"";
  $("av_past").innerHTML=l.map(function(a){var u=a.q.filter(function(q){return!have[q.id]}).length;return'<div style="border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:var(--bg)"><b>'+esc(avRefs(a.parks).join(" + "))+'</b> <span class="dim" style="font-size:12px">'+esc(a.pname||"")+'</span><div class="dim" style="font-size:12px">'+avDate(a.t0)+" \u00b7 "+a.q.length+" QSOs \u00b7 "+(u?u+" not yet in main log":"all in main log")+'</div><div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap"><button data-ao="'+a.id+'" style="padding:2px 10px;font-size:12px">Open</button><button data-am="'+a.id+'" style="padding:2px 10px;font-size:12px">Merge</button><button data-ae="'+a.id+'" style="padding:2px 10px;font-size:12px">Export</button><button data-ad="'+a.id+'" style="padding:2px 10px;font-size:12px">Delete</button></div></div>'}).join("")||'<div class="dim" style="font-size:13px">Finished activations show up here.</div>'}
-function avLook(){var r=avRefs($("av_park").value)[0],m=$("av_pinfo");AV.pk=null;if(!r||!avRefOk(r)){m.textContent="Type the park number first, like K-1234.";return}m.textContent="Looking up "+r+"\u2026";
+function avLook(){var r=avRefs($("av_park").value)[0],m=$("av_pinfo");AV.pk=null;if(!r||!avRefOk(r)){m.textContent="Type the park number first, like US-1234.";return}m.textContent="Looking up "+r+"\u2026";
  fetch("https://api.pota.app/park/"+encodeURIComponent(r)).then(function(x){if(!x.ok)throw 0;return x.json()}).then(function(j){if(!j||!(j.reference||j.name))throw 0;var g=j.grid6||j.grid4||"",ld=String(j.locationDesc||""),st=/^US-/.test(ld)?ld.slice(3).split(",")[0]:"";
   AV.pk={ref:r,name:j.name||"",grid:g,st:st,lat:typeof j.latitude==="number"?j.latitude:null,lon:typeof j.longitude==="number"?j.longitude:null};
   m.textContent=(j.name||r)+(ld?" \u00b7 "+ld:"")+(g?" \u00b7 grid "+g:"")}).catch(function(){m.textContent="Couldn\u2019t look that up (offline, or not found). You can still start. Only the park number is needed."})}
 function avStart(){var refs=avRefs($("av_park").value),v=function(i){return $(i).value.trim()};
- if(!refs.length||refs.some(function(r){return!avRefOk(r)})){avMsg("Enter the park number like K-1234. For a two-fer, separate the numbers with commas.");return}
+ if(!refs.length||refs.some(function(r){return!avRefOk(r)})){avMsg("Enter the park number like US-1234. For a two-fer, separate the numbers with commas.");return}
  var f=parseFloat(v("av_freq"));if(!(f>0)){avMsg("Enter your starting frequency in MHz.");return}var call=v("av_call").toUpperCase();if(!call){avMsg("Enter your callsign.");return}
  var pk=AV.pk&&AV.pk.ref===refs[0]?AV.pk:null,a={id:lgUid(),parks:refs.join(","),pname:pk?pk.name:"",pgrid:pk?pk.grid:"",pst:pk?pk.st:"",plat:pk?pk.lat:null,plon:pk?pk.lon:null,call:call,op:v("av_op"),freq:String(+f.toFixed(6)),mode:$("av_mode").value,pwr:v("av_pwr"),t0:Date.now(),q:[]};
  AV.d.a.unshift(a);AV.d.cur=a.id;avSave();avReset();avRender();avMsg("Activation started. Good luck!")}
@@ -1361,6 +1376,66 @@ function avShow(){if(!AV.d)AV.d=avLoad();if(!$("av_call").value)$("av_call").val
  $("av_end").onclick=function(){var a=avCur();if(!a)return;var have=avMerged(),u=a.q.filter(function(q){return!have[q.id]}).length;if(!confirm("End this activation? It moves to Past activations, where you can reopen, merge or export it any time."+(u?"\n\n"+u+" QSO"+(u>1?"s are":" is")+" not in your main log yet.":"")))return;AV.d.cur=null;avSave();avReset();avRender();avMsg(u?"Activation ended. Remember to merge or export it.":"Activation ended.")};
  $("av_past").onclick=function(e){var b=e.target.closest("button");if(!b)return;var id=b.dataset.ao||b.dataset.am||b.dataset.ae||b.dataset.ad,a=avById(id);if(!a)return;
   if(b.dataset.ao){AV.d.cur=a.id;avSave();avReset();avRender()}else if(b.dataset.am)avMerge(a);else if(b.dataset.ae)avExport(a);else if(b.dataset.ad&&confirm("Delete this whole activation log? QSOs already merged into your main log stay there.")){AV.d.a=AV.d.a.filter(function(x){return x.id!==a.id});if(AV.d.cur===a.id)AV.d.cur=null;avSave();avRender()}}})();
+
+/* ---------- POTA parks near you ---------- */
+var PK={on:false,by:{},all:[],vis:[],sel:null,busy:false,lo:true,err:{},live:{}};
+var STB={AL:[30.2,35,-88.5,-84.9],AK:[51,71.5,-180,-129.9],AZ:[31.3,37,-114.9,-109],AR:[33,36.5,-94.7,-89.6],CA:[32.5,42,-124.5,-114.1],CO:[37,41,-109.1,-102],CT:[41,42.1,-73.8,-71.7],DE:[38.4,39.9,-75.8,-75],DC:[38.8,39,-77.2,-76.9],FL:[24.4,31,-87.7,-80],GA:[30.3,35,-85.7,-80.8],HI:[18.9,22.3,-160.3,-154.8],ID:[42,49,-117.3,-111],IL:[36.9,42.6,-91.6,-87.4],IN:[37.7,41.8,-88.2,-84.7],IA:[40.3,43.6,-96.7,-90.1],KS:[36.9,40,-102.1,-94.5],KY:[36.5,39.2,-89.6,-81.9],LA:[28.9,33.1,-94.1,-88.8],ME:[43,47.5,-71.1,-66.9],MD:[37.9,39.8,-79.5,-75],MA:[41.2,42.9,-73.6,-69.9],MI:[41.6,48.3,-90.5,-82],MN:[43.4,49.4,-97.3,-89.5],MS:[30.1,35,-91.7,-88.1],MO:[35.9,40.7,-95.8,-89.1],MT:[44.3,49,-116.1,-104],NE:[40,43,-104.1,-95.3],NV:[35,42,-120,-114],NH:[42.6,45.3,-72.6,-70.6],NJ:[38.9,41.4,-75.6,-73.8],NM:[31.3,37,-109.1,-103],NY:[40.4,45.1,-79.8,-71.8],NC:[33.8,36.6,-84.4,-75.4],ND:[45.9,49,-104.1,-96.5],OH:[38.4,42,-84.9,-80.5],OK:[33.6,37,-103,-94.4],OR:[41.9,46.3,-124.6,-116.4],PA:[39.7,42.3,-80.6,-74.7],RI:[41.1,42.1,-71.9,-71.1],SC:[32,35.3,-83.4,-78.5],SD:[42.4,46,-104.1,-96.4],TN:[34.9,36.7,-90.4,-81.6],TX:[25.8,36.5,-106.7,-93.5],UT:[36.9,42,-114.1,-109],VT:[42.7,45.1,-73.5,-71.4],VA:[36.5,39.5,-83.7,-75.2],WA:[45.5,49,-124.8,-116.9],WV:[37.2,40.7,-82.7,-77.7],WI:[42.4,47.1,-92.9,-86.7],WY:[40.9,45.1,-111.1,-104]};
+function pkOn(){return!!(PK&&PK.on)}
+function pkNm(){var v=+$("pk_r").value||50;return v*(D.u==="F"?.868976:.539957)}
+function pkStates(la,lo,rnm){var dl=rnm/60,dn=rnm/(60*Math.max(.2,Math.cos(la*Math.PI/180))),o=[];Object.keys(STB).forEach(function(k){var b=STB[k];if(la+dl>=b[0]&&la-dl<=b[1]&&lo+dn>=b[2]&&lo-dn<=b[3])o.push("US-"+k)});return o}
+function pkState(code,force,cb){var c=null;if(!force)try{c=JSON.parse(localStorage.getItem("hc_pk_"+code)||"null")}catch(e){}
+ if(c&&Array.isArray(c.p)){PK.by[code]=c;cb(true,true);return}
+ fetch("https://api.pota.app/location/parks/"+code).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){var a=Array.isArray(j)?j:(j&&(j.parks||j.data))||[],p=[];
+  a.forEach(function(x){var la=parseFloat(x.latitude!=null?x.latitude:x.lat),lo=parseFloat(x.longitude!=null?x.longitude:(x.lon!=null?x.lon:x.lng));if(!isFinite(la)||!isFinite(lo)||!x.reference)return;if(x.active===0||x.active==="0"||x.active===false)return;p.push([String(x.reference),String(x.name||""),+la.toFixed(5),+lo.toFixed(5),String(x.grid||x.grid6||x.grid4||"")])});
+  if(!p.length)throw"empty";var c2={t:Date.now(),p:p};PK.by[code]=c2;delete PK.err[code];try{localStorage.setItem("hc_pk_"+code,JSON.stringify(c2))}catch(e){}cb(true,false)})
+ .catch(function(e){var o=null;try{o=JSON.parse(localStorage.getItem("hc_pk_"+code)||"null")}catch(_){}PK.err[code]=typeof e==="number"?"HTTP "+e:e==="empty"?"empty list":"blocked or unreachable";if(o&&Array.isArray(o.p)){PK.by[code]=o;cb(true,true)}else cb(false,false)})}
+function pkFetch(force){var la=parseFloat(D.lat),lo=parseFloat(D.lon);if(isNaN(la)||isNaN(lo)){$("pk_n").textContent="Set your location in Settings first.";return}if(PK.busy)return;
+ var st=pkStates(la,lo,pkNm()+10);if(!st.length){PK.vis=[];pkRender("POTA\u2019s park list here covers US parks only, and none are near this location.");return}
+ PK.busy=true;$("pk_n").textContent="Loading parks\u2026";var left=st.length;PK.err={};
+ st.forEach(function(c){pkState(c,force,function(){if(--left===0){PK.busy=false;pkRender()}})})}
+function pkBuild(){var seen={},o=[];Object.keys(PK.by).forEach(function(c){PK.by[c].p.forEach(function(p){if(seen[p[0]])return;seen[p[0]]=1;o.push({r:p[0],n:p[1],la:p[2],lo:p[3],g:p[4],st:c.slice(3)})})});PK.all=o}
+function pkLive(){var l={};((SP&&SP.all)||[]).forEach(function(x){if(x.src==="POTA"&&x.ref)String(x.ref).split(",").forEach(function(r){l[r.trim().toUpperCase()]=x})});PK.live=l}
+function pkRender(msg){var la=parseFloat(D.lat),lo=parseFloat(D.lon),r=pkNm(),q=$("pk_q").value.trim().toLowerCase();pkBuild();pkLive();
+ var L=[];if(!isNaN(la)&&!isNaN(lo))PK.all.forEach(function(p){var x=acDB(la,lo,p.la,p.lo);if(x.nm>r)return;if(q&&p.n.toLowerCase().indexOf(q)<0&&p.r.toLowerCase().indexOf(q)<0)return;p.nm=x.nm;p.b=x.b;L.push(p)});
+ L.sort(function(a,b){return a.nm-b.nm});PK.vis=L;
+ var ts=Object.keys(PK.by).map(function(c){return PK.by[c].t}),old=ts.length?Math.min.apply(null,ts):0,errs=Object.keys(PK.err);
+ $("pk_src").textContent=Object.keys(PK.by).map(function(c){return c.slice(3)}).join(" ");
+ $("pk_n").textContent=msg||(L.length+" park"+(L.length===1?"":"s")+" within "+(+$("pk_r").value)+" "+(D.u==="F"?"mi":"km")+(q?" matching \u201c"+q+"\u201d":""));
+ $("pk_hint").textContent=[errs.length?"Couldn\u2019t load the list for "+errs.map(function(c){return c.slice(3)+" ("+PK.err[c]+")"}).join(", ")+(PK.all.length?". Showing what\u2019s saved.":"."):"",old?"Park lists saved "+Math.round((Date.now()-old)/864e5)+" days ago.":"",BDS===-1?"State borders couldn\u2019t load.":""].filter(Boolean).join(" ");
+ var sp=null;L.forEach(function(p){if(p.r===PK.sel)sp=p});
+ $("pk_sel").innerHTML=sp?'<div style="border:1px solid var(--acc);border-radius:10px;padding:8px 10px;margin-top:8px"><b>'+esc(sp.n)+'</b><div class="dim" style="font-size:13px">'+esc(sp.r)+" \u00b7 "+esc(sp.st)+(sp.g?" \u00b7 grid "+esc(sp.g):"")+'</div><div style="margin-top:4px">From you: <b>'+Math.round(sp.b)%360+"\u00b0 "+CP[Math.round(sp.b/22.5)%16]+"</b> \u00b7 "+acDist(sp.nm)+"</div>"+(PK.live[sp.r.toUpperCase()]?'<div style="color:#ff9f43;font-size:13px;margin-top:2px">On air now: '+esc(PK.live[sp.r.toUpperCase()].call)+" \u00b7 "+((PK.live[sp.r.toUpperCase()].f||0)/1e6).toFixed(3)+" MHz "+esc(PK.live[sp.r.toUpperCase()].mode||"")+"</div>":"")+'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button id="pk_act" class="on">Activate here</button><a target="_blank" rel="noopener" href="https://pota.app/#/park/'+encodeURIComponent(sp.r)+'" style="color:var(--acc);align-self:center;font-size:13px">Open on pota.app</a></div></div>':"";
+ var act=$("pk_act");if(act)act.onclick=function(){pkAct(sp)};
+ $("pk_list").innerHTML=L.slice(0,60).map(function(p,i){return'<button data-i="'+i+'" style="display:grid;grid-template-columns:1.6fr .7fr .9fr;gap:6px;text-align:left;padding:7px 8px;font-size:13px;'+(p.r===PK.sel?"border-color:var(--acc);":"")+'"><span>'+(PK.live[p.r.toUpperCase()]?'<span style="color:#ff9f43">\u25cf</span> ':"")+"<b>"+esc(p.n)+"</b></span><span>"+esc(p.r)+"</span><span>"+acDist(p.nm)+" \u00b7 "+("00"+Math.round(p.b)%360).slice(-3)+"\u00b0</span></button>"}).join("")||'<div class="dim" style="font-size:13px">'+(PK.busy?"Loading\u2026":"No parks in range. Try a larger range.")+"</div>";
+ pkListUI(L.length);if(PK.on)sunmap()}
+function pkListUI(n){$("pk_lc").textContent=n;$("pk_list").style.display=PK.lo?"grid":"none";$("pk_la").textContent=PK.lo?"\u25be":"\u25b8";$("pk_lt").setAttribute("aria-expanded",PK.lo?"true":"false")}
+function pkTree(x,px,py,sc,live){x.save();x.translate(px,py);x.scale(sc,sc);x.lineJoin="round";x.strokeStyle="rgba(8,14,24,.95)";x.lineWidth=2;x.fillStyle="#35a957";x.beginPath();[[0,-11],[5.5,-3],[3,-3],[8,4],[1.5,4],[1.5,8],[-1.5,8],[-1.5,4],[-8,4],[-3,-3],[-5.5,-3]].forEach(function(p,i){i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1])});x.closePath();x.stroke();x.fill();
+ if(live){x.beginPath();x.arc(8,-8,4.2,0,7);x.fillStyle="#ff9f43";x.fill();x.stroke()}x.restore()}
+function pkPins(x,W,Hh,mv,k){var la=parseFloat(D.lat),lo=parseFloat(D.lon),r=pkNm(),U=acU(),has=!isNaN(la)&&!isNaN(lo),dn=PK.vis.length>800?.45:PK.vis.length>300?.6:1,i,j,P=function(a,o){return[((o+180)/360*W-mv.x0)*k,((90-a)/180*Hh-mv.y0)*k]};
+ if(has){x.save();x.setLineDash([8*U,8*U]);x.lineWidth=1.6*U;x.strokeStyle="rgba(235,242,250,.7)";x.font="bold "+Math.round(12*U)+"px sans-serif";x.textAlign="center";x.textBaseline="middle";
+  for(i=1;i<=3;i++){var nm=r*i/3;x.beginPath();for(j=0;j<=72;j++){var d=acDest(la,lo,nm,j*5),c=P(d[0],d[1]);j?x.lineTo(c[0],c[1]):x.moveTo(c[0],c[1])}x.stroke();
+   var t=acDest(la,lo,nm,0),tc=P(t[0],t[1]),tx=Math.round(nm*(D.u==="F"?1.15078:1.852))+(D.u==="F"?" mi":" km");x.save();x.setLineDash([]);x.lineWidth=4*U;x.strokeStyle="rgba(10,16,26,.9)";x.fillStyle="#fff";x.strokeText(tx,tc[0],tc[1]-9*U);x.fillText(tx,tc[0],tc[1]-9*U);x.restore()}x.restore()}
+ var q=null;PK.vis.forEach(function(p){if(p.r===PK.sel)q=p});
+ if(q&&has){var pts=gcPts(la,lo,q.la,q.lo,24);function path(){x.beginPath();pts.forEach(function(p,i){var c=P(p[0],p[1]);i?x.lineTo(c[0],c[1]):x.moveTo(c[0],c[1])})}
+  x.save();x.lineJoin="round";x.lineCap="round";x.setLineDash([]);x.strokeStyle="rgba(5,10,18,.6)";x.lineWidth=5*U;path();x.stroke();x.setLineDash([11*U,8*U]);x.strokeStyle="#fff";x.lineWidth=2.5*U;path();x.stroke();x.restore()}
+ PK.vis.forEach(function(p){var c=P(p.la,p.lo);p._x=c[0];p._y=c[1]});
+ PK.vis.slice().reverse().forEach(function(p){if(p._x<-40||p._x>W+40||p._y<-40||p._y>Hh+40)return;var sel=p.r===PK.sel;if(sel){x.beginPath();x.arc(p._x,p._y,19*U,0,7);x.strokeStyle="rgba(255,255,255,.7)";x.lineWidth=2.5*U;x.stroke()}pkTree(x,p._x,p._y,.9*U*(sel?1.4:1)*dn,!!PK.live[p.r.toUpperCase()])});
+ x.textAlign="left";x.textBaseline="middle";PK.vis.forEach(function(p,i){var sel=p.r===PK.sel;if(!(sel||(PK.vis.length<=40&&i<(U>1.8?5:10))))return;if(p._x<-40||p._x>W+40||p._y<-40||p._y>Hh+40)return;var tx=sel?p.r+" "+p.n:p.r;x.font=(sel?"bold "+Math.round(14*U):Math.round(11*U))+"px sans-serif";var lx=p._x+14*U,tw=x.measureText(tx).width;if(lx+tw>W-4)lx=p._x-14*U-tw;x.lineWidth=4*U;x.strokeStyle="rgba(10,16,26,.95)";x.strokeText(tx,lx,p._y);x.fillStyle="#fff";x.fillText(tx,lx,p._y)})}
+function pkPick(i){var p=PK.vis[i];if(!p)return;PK.sel=PK.sel===p.r?null:p.r;if(PK.sel)PK.lo=true;pkRender()}
+function pkMapPick(px,py){var best=-1,bd=26*acU();PK.vis.forEach(function(p,i){var d=Math.hypot(p._x-px,p._y-py);if(d<bd){bd=d;best=i}});if(best>=0)pkPick(best)}
+function pkFit(){var la=parseFloat(D.lat),lo=parseFloat(D.lon);if(isNaN(la)||isNaN(lo)||!window.acBox)return;var r=pkNm()*1.3,dl=r/60,dn=r/(60*Math.max(.2,Math.cos(la*Math.PI/180)));window.acBox([lo-dn,lo+dn,la-dl,la+dl])}
+function pkAct(p){if(!p)return;if(!AV.d)AV.d=avLoad();AV.pk={ref:p.r,name:p.n,grid:p.g,st:p.st,lat:p.la,lon:p.lo};$("av_park").value=p.r;$("av_pinfo").textContent=p.n+" \u00b7 "+p.st+(p.g?" \u00b7 grid "+p.g:"");showTab("act");
+ if(avCur())avMsg("You already have an activation in progress. End it to start a new one at "+p.r+".");else avMsg(p.r+" is filled in. Add your frequency and tap Start activation.")}
+function pkEnter(){acLeave();if(PK.on)return;if(!mapTo("pk_mapbox"))return;PK.on=true;pkFit()}
+function pkLeave(){if(!PK||!PK.on)return;PK.on=false;mapBack()}
+function pkShow(){var u=D.u==="F"?"mi":"km",pv=$("pk_r").value||"50",o=(D.u==="F"?[10,25,50,100,200,300]:[15,40,80,160,320,480]).map(function(v){return'<option value="'+v+'">'+v+" "+u+"</option>"}).join("");$("pk_r").innerHTML=o;$("pk_r").value=$("pk_r").querySelector('option[value="'+pv+'"]')?pv:(D.u==="F"?"50":"80");
+ pkEnter();pkFetch(false)}
+$("pk_r").onchange=function(){pkFetch(false);pkFit()};
+$("pk_go").onclick=function(){pkFetch(true)};$("pk_fit").onclick=pkFit;
+$("pk_q").oninput=function(){pkRender()};
+$("pk_lt").onclick=function(){PK.lo=!PK.lo;pkListUI(PK.vis.length)};
+$("pk_list").onclick=function(e){var b=e.target.closest("button[data-i]");if(b)pkPick(+b.dataset.i)};
+$("pk_all").onclick=function(){var codes=Object.keys(STB).map(function(a){return"US-"+a}),i=0,ok=0,bad=0,m=$("pk_amsg");(function next(){if(i>=codes.length){var saved=codes.filter(function(c){try{return!!localStorage.getItem("hc_pk_"+c)}catch(e){return false}}).length;m.textContent="Done. "+saved+" of "+codes.length+" states are saved on this device"+(bad?" ("+bad+" could not be downloaded)":"")+".";pkRender();return}m.textContent="Saving park lists\u2026 "+(i+1)+" of "+codes.length;pkState(codes[i++],true,function(g){g?ok++:bad++;setTimeout(next,150)})})()};
+$("av_near").onclick=function(){showTab("park")};
 if(D.signed&&D.call&&D.lat&&D.lon)enterApp();else openGate();
 })();
 
