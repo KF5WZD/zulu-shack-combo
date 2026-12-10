@@ -48,6 +48,9 @@ main{max-width:1200px;margin:0 auto;padding:14px;display:grid;gap:12px}
 #tabs button{flex:1;padding:10px 4px;font-weight:600}
 @media(max-width:640px){#tabs{overflow-x:auto;scrollbar-width:none}#tabs button{flex:1 0 auto;padding:10px 12px;white-space:nowrap}}
 #app[data-t=air]{grid-template-columns:minmax(0,1fr);max-width:820px}
+#app[data-t=act]{grid-template-columns:minmax(0,1fr);max-width:820px}
+#av_card input,#av_card select{width:100%;min-width:0}
+#av_card .f12{font-size:12px;color:var(--dim);margin-bottom:2px}
 #vbar{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:0 2px -4px}
 #ver{border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:11px;color:var(--dim)}
 #ver.up{border-color:var(--acc);color:var(--acc);cursor:pointer}
@@ -87,7 +90,7 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 [data-k=set] .grid,[data-k=stn] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}[data-k=set] input,[data-k=set] select,[data-k=stn] input,[data-k=stn] select{width:100%;min-width:0}
 [data-k=bands]{order:1}[data-k=freq]{order:2}[data-k=set]{order:3}[data-k=stn]{order:4}[data-k=links]{order:5}
 </style>
-<script>var APP_VERSION="1.1.1",APP_NOTES="Planes now follow your saved location, and old aircraft data no longer carries over to a new one.";</script>
+<script>var APP_VERSION="1.2.0",APP_NOTES="New Activate tab for POTA activations, with its own log, merge, and POTA-ready export.";</script>
 </head>
 <body>
 <main id="gate" style="display:none">
@@ -111,7 +114,7 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 <div id="vbar"><span class="lbl">Zulu Shack</span><span id="ver" title="App version"></span></div>
 <div id="upd" style="display:none"><span id="upd_t" style="flex:1;min-width:180px"></span><button id="upd_go" class="on">Update now</button><button id="upd_x">Later</button></div>
 <div id="alert" class="alert" style="display:none"></div>
-<div id="tabs"><button data-t="main">Main</button><button data-t="prop">Prop &amp; Map</button><button data-t="sat">Satellites</button><button data-t="log">Log</button><button data-t="msg">Msgs</button><button data-t="air">Planes</button><button data-t="more">More</button></div>
+<div id="tabs"><button data-t="main">Main</button><button data-t="prop">Prop &amp; Map</button><button data-t="sat">Satellites</button><button data-t="log">Log</button><button data-t="act">Activate</button><button data-t="msg">Msgs</button><button data-t="air">Planes</button><button data-t="more">More</button></div>
 <div class="card">
  <div class="row"><div><div class="lbl" style="margin-bottom:2px">Zulu Shack</div><h1 id="cs">KF5WZD</h1></div><span><button id="rd">Red mode</button> <button id="h12">24h</button></span></div>
  <div class="lbl" style="margin-top:8px">UTC</div>
@@ -227,6 +230,48 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 </div>
 
 <div class="card" style="padding:0;overflow:hidden"><iframe id="ft_frame" src="fieldtext/index.html?embed=1" title="Field Text" allow="microphone" style="width:100%;height:calc(100dvh - 130px);min-height:520px;border:0;display:block"></iframe></div>
+
+<div class="card" id="av_card"><div class="row"><span class="lbl">POTA activator</span><span class="dim" id="av_clock" style="font-size:12px"></span></div>
+ <div id="av_msg" style="font-size:13px;min-height:16px;margin-top:4px;color:var(--utc)"></div>
+ <div id="av_setup">
+  <div class="dim" style="font-size:13px;margin:6px 0 10px">Start an activation when you reach the park. It keeps its own log, works with no signal, and you can merge it into your main log whenever you like.</div>
+  <div class="grid">
+   <div><div class="f12">Park number(s)</div><input id="av_park" placeholder="K-1234  (two-fer: K-1234, K-5678)" autocomplete="off"></div>
+   <div><div class="f12">&nbsp;</div><button id="av_look" style="width:100%">Look up park</button></div>
+  </div>
+  <div class="dim" id="av_pinfo" style="font-size:13px;margin:6px 0"></div>
+  <div class="grid">
+   <div><div class="f12">Your callsign</div><input id="av_call" autocomplete="off"></div>
+   <div><div class="f12">Operator name</div><input id="av_op" autocomplete="off"></div>
+   <div><div class="f12">Frequency (MHz)</div><input id="av_freq" inputmode="decimal" placeholder="14.285"></div>
+   <div><div class="f12">Mode</div><select id="av_mode"></select></div>
+   <div><div class="f12">Power (W)</div><input id="av_pwr" inputmode="numeric"></div>
+  </div>
+  <button id="av_start" class="on" style="margin-top:12px;width:100%;padding:12px">Start activation</button>
+ </div>
+ <div id="av_live" style="display:none">
+  <div id="av_title" style="font-size:16px;margin-top:6px"></div><div class="dim" id="av_sub" style="font-size:12px"></div>
+  <div style="height:8px;border-radius:6px;background:var(--bg);border:1px solid var(--line);margin-top:8px;overflow:hidden"><div id="av_bar" style="height:100%;width:0"></div></div>
+  <div id="av_cnt" style="font-size:13px;margin-top:4px"></div><div class="dim" id="av_days" style="font-size:12px"></div>
+  <div class="grid" style="margin-top:10px">
+   <div><div class="f12">Their callsign</div><input id="av_c" autocomplete="off" style="font-size:18px;font-weight:700"></div>
+   <div><div class="f12">RST sent</div><input id="av_rs" autocomplete="off"></div>
+   <div><div class="f12">RST received</div><input id="av_rr" autocomplete="off"></div>
+   <div><div class="f12">Their name</div><input id="av_nm" autocomplete="off"></div>
+   <div><div class="f12">Frequency (MHz)</div><input id="av_f" inputmode="decimal"></div>
+   <div><div class="f12">Mode</div><select id="av_m"></select></div>
+   <div><div class="f12">Their park (park-to-park)</div><input id="av_p2p" placeholder="K-4567" autocomplete="off"></div>
+   <div><div class="f12">Time (UTC, HH:MM)</div><input id="av_t" inputmode="numeric" placeholder="auto"></div>
+   <div style="grid-column:1/-1"><div class="f12">Comment</div><input id="av_cm" data-nocaps autocomplete="off"></div>
+  </div>
+  <div id="av_hint" style="font-size:13px;min-height:18px;margin-top:6px"></div>
+  <div class="row" style="gap:8px;margin-top:6px;justify-content:flex-start"><button id="av_log" class="on" style="flex:1;padding:12px">Log QSO</button><button id="av_cancel" style="display:none">Cancel edit</button><button id="av_clr">Clear</button></div>
+  <div id="av_list" style="display:grid;gap:6px;margin-top:12px"></div>
+  <div class="row" style="gap:8px;margin-top:12px;justify-content:flex-start;flex-wrap:wrap"><button id="av_merge" class="on">Merge into main log</button><button id="av_exp">Export POTA ADIF</button><button id="av_end">End activation</button></div>
+  <div class="dim" style="font-size:12px;margin-top:6px">Merging adds only QSOs that aren’t already in your main log. Edits made after merging aren’t copied. Duplicates (same station, band and mode in a UTC day) don’t count toward the 10 and are left out of the POTA file.</div>
+ </div>
+ <details id="av_pd" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:13px">Past activations <span id="av_pc" class="dim"></span></summary><div id="av_past" style="display:grid;gap:6px;margin-top:8px"></div></details>
+</div>
 
 <div class="card" id="ac_card"><div class="row"><span class="lbl">Aircraft nearby</span><span class="dim" id="ac_src" style="font-size:12px"></span></div>
  <div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><select id="ac_r"><option value="25">25 nm · 29 mi</option><option value="50">50 nm · 58 mi</option><option value="100" selected>100 nm · 115 mi</option><option value="150">150 nm · 173 mi</option><option value="250">250 nm · 288 mi</option><option value="500">500 nm · 575 mi</option><option value="1000">1,000 nm · 1,151 mi</option><option value="us">Entire US</option></select><button id="ac_go">Refresh</button><button id="ac_fit">Zoom to range</button><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="ac_auto" checked style="width:auto;padding:0"> Auto</label></div>
@@ -1105,8 +1150,8 @@ function freqRef(){
  return'<div class="card" id="freqref"><div class="lbl">Frequency reference</div><div class="dim" style="font-size:12px;margin-top:4px">Tap a heading to open it. Dial frequencies in MHz. Verify against current band plans before transmitting.</div>'
   +sec("Time signals (HF)",time)+sec("Digital modes: FT8, FT4, WSPR",dig)+sec("QRP calling frequencies",qrp)+sec("VHF and UHF calling",vhf)+sec("Emergency and nets",nets)
   +note('Time signal sources: NIST, SWLing Post (May 2026), National Time Service Center (China). <a target="_blank" rel="noopener" href="https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/wwv-and-wwvh-broadcast-outages" style="color:var(--acc)">NIST WWV outage log</a>')+'</div>'}
-var TABS={ft_frame:["msg","ft"],ac_list:["air","air"],utc:["main","clock"],wx:["main","wx"],jd_d:["main","tz"],sunloc:["main","sun"],sfi:["prop","solar"],map:["prop","map"],gt_in:["prop","grid"],sp_list:["prop","spots"],bands:["more","bands"],sat_list:["sat","passes"],trk_go:["sat","trk"],s_call:["more","set"],ls_nm:["more","stn"],lg_list:["log","lgmain"],lg_st_b:["log","lgtools"]};
-function showTab(t){D.tab=t;save();if(t==="msg")ftSync();if(t==="air")acShow();else acLeave();$("app").dataset.t=t;glDraw();spMaybe();if(t==="log"&&typeof lgRender==="function")lgRender();document.querySelectorAll("#app .card").forEach(function(c){c.style.display=c.dataset.tab===t?"":"none"});Array.prototype.forEach.call($("tabs").children,function(b){b.classList.toggle("on",b.dataset.t===t)})}
+var TABS={ft_frame:["msg","ft"],av_card:["act","act"],ac_list:["air","air"],utc:["main","clock"],wx:["main","wx"],jd_d:["main","tz"],sunloc:["main","sun"],sfi:["prop","solar"],map:["prop","map"],gt_in:["prop","grid"],sp_list:["prop","spots"],bands:["more","bands"],sat_list:["sat","passes"],trk_go:["sat","trk"],s_call:["more","set"],ls_nm:["more","stn"],lg_list:["log","lgmain"],lg_st_b:["log","lgtools"]};
+function showTab(t){D.tab=t;save();if(t==="msg")ftSync();if(t==="air")acShow();else acLeave();if(t==="act")avShow();$("app").dataset.t=t;glDraw();spMaybe();if(t==="log"&&typeof lgRender==="function")lgRender();document.querySelectorAll("#app .card").forEach(function(c){c.style.display=c.dataset.tab===t?"":"none"});Array.prototype.forEach.call($("tabs").children,function(b){b.classList.toggle("on",b.dataset.t===t)})}
 Object.keys(TABS).forEach(function(id){var c=$(id).closest(".card");c.dataset.tab=TABS[id][0];if(TABS[id][1])c.dataset.k=TABS[id][1]});document.querySelector(".card.links").dataset.tab="more";document.querySelector(".card.links").dataset.k="links";document.querySelector(".card.links").insertAdjacentHTML("afterend",freqRef());$("freqref").dataset.tab="more";$("freqref").dataset.k="freq";
 $("tabs").onclick=function(e){var t=e.target.dataset.t;if(t)showTab(t)};
 if(D.gt)gtShow(D.gt);else gtDraw();radar();
@@ -1230,6 +1275,92 @@ $("ac_rtest").onclick=function(){var v=$("ac_rin").value.trim().replace(/\/+$/,"
 $("ac_lt").onclick=function(){AC.lo=!AC.lo;try{localStorage.setItem("hc_aclo",AC.lo?"1":"0")}catch(e){}acListUI(AC.vis.length)};
 $("ac_go").onclick=acFetch;$("ac_fit").onclick=acFit;$("ac_r").onchange=function(){AC.t=0;AC.at=0;acFetch();acFit()};
 $("ac_list").onclick=function(e){var b=e.target.closest("button[data-i]");if(b)acPick(+b.dataset.i)};
+
+/* ---------- POTA activator ---------- */
+var AV={d:null,edit:null,t0:0,pk:null,lm:"SSB",iv:null};
+function avLoad(){try{var d=JSON.parse(localStorage.getItem("hc_act")||"null");if(d&&Array.isArray(d.a))return d}catch(e){}return{cur:null,a:[]}}
+function avSave(){try{localStorage.setItem("hc_act",JSON.stringify(AV.d))}catch(e){avMsg("Couldn\u2019t save. Storage may be full, so export your log now.")}}
+function avCur(){var c=null;AV.d.a.forEach(function(a){if(a.id===AV.d.cur)c=a});return c}
+function avById(id){var c=null;AV.d.a.forEach(function(a){if(a.id===id)c=a});return c}
+function avMsg(t){var e=$("av_msg");e.textContent=t;clearTimeout(avMsg.h);avMsg.h=setTimeout(function(){e.textContent=""},9000)}
+function avRefs(v){return String(v||"").toUpperCase().split(/[\s,;]+/).filter(Boolean)}
+function avRefOk(r){return/^[A-Z0-9]{1,3}-\d{4,5}$/.test(r)}
+function avRst(m){return/^(SSB|USB|LSB|FM|AM)$/i.test(m)?"59":"599"}
+function avBand(f){return bandOf(f*1e6)||""}
+function avKey(q){return[String(q.call).toUpperCase(),avBand(parseFloat(q.f)),spGrp(q.mode),lgDay(q.t),String(q.p2p||"").toUpperCase()].join("|")}
+function avDupes(a){var seen={},d={};a.q.slice().sort(function(x,y){return x.t-y.t}).forEach(function(q){var k=avKey(q);if(seen[k])d[q.id]=1;else seen[k]=1});return d}
+function avCounts(a){var d=avDupes(a),c={};a.q.forEach(function(q){if(!d[q.id]){var k=lgDay(q.t);c[k]=(c[k]||0)+1}});return c}
+function avHm(t){return lgTm(t).slice(0,4).replace(/(\d{2})(\d{2})/,"$1:$2")}
+function avDate(t){return lgDay(t).replace(/(\d{4})(\d{2})(\d{2})/,"$1-$2-$3")}
+function avRec(a,q,park){var f=parseFloat(q.f),r={_id:lgUid(),_t:q.t,_x:0,_aid:a.id,_aq:q.id,CALL:q.call,QSO_DATE:lgDay(q.t),TIME_ON:lgTm(q.t),FREQ:q.f,BAND:avBand(f),MODE:/^(USB|LSB)$/i.test(q.mode)?"SSB":q.mode};
+ lgMy(r);r.STATION_CALLSIGN=a.call;r.OPERATOR=a.call;if(a.op)r.MY_NAME=a.op;
+ if(q.rs)r.RST_SENT=q.rs;if(q.rr)r.RST_RCVD=q.rr;if(q.nm)r.NAME=q.nm;if(q.cm)r.COMMENT=q.cm;if(a.pwr)r.TX_PWR=a.pwr;
+ r.MY_SIG="POTA";r.MY_SIG_INFO=park;r.MY_POTA_REF=park;
+ if(a.pgrid)r.MY_GRIDSQUARE=a.pgrid;if(a.plat!=null&&a.plon!=null){r.MY_LAT=adLoc(a.plat,1);r.MY_LON=adLoc(a.plon,0)}if(a.pst)r.MY_STATE=a.pst;
+ if(q.p2p){r.SIG="POTA";r.SIG_INFO=q.p2p;r.POTA_REF=q.p2p}return r}
+function avMerged(){var h={};LG.forEach(function(r){if(r._aq)h[r._aq]=1});return h}
+function avMerge(a){var have=avMerged(),add=a.q.filter(function(q){return!have[q.id]});if(!add.length){avMsg("Everything is already in your main log.");return}
+ var park=avRefs(a.parks).join(",");add.forEach(function(q){var r=avRec(a,q,park);LG.push(r);lgPut(r)});lgIdx();lgRender();if(typeof lgStats==="function")lgStats();spRender();
+ lgToast("Merged "+add.length+" QSO"+(add.length>1?"s":"")+" into your main log");avMsg("Merged "+add.length+" new QSO"+(add.length>1?"s":"")+" into your main log ("+(a.q.length-add.length)+" were already there).");avRender()}
+function avExport(a){var dp=avDupes(a),refs=avRefs(a.parks),days={};a.q.forEach(function(q){if(dp[q.id])return;var d=lgDay(q.t);(days[d]=days[d]||[]).push(q)});
+ var ds=Object.keys(days).sort(),files=[];if(!ds.length){avMsg("Nothing to export yet.");return}
+ refs.forEach(function(p){ds.forEach(function(d){files.push({name:a.call.replace(/[^A-Z0-9]/gi,"_")+"@"+p+"-"+d+".adi",text:lgAdif(days[d].map(function(q){return avRec(a,q,p)}))})})});
+ files.forEach(function(f,i){setTimeout(function(){lgFile(f.name,f.text)},i*700)});avMsg("Exporting "+files.length+" file"+(files.length>1?"s":"")+": "+files.map(function(f){return f.name}).join(", ")+". Upload each at pota.app.")}
+function avReset(){var a=avCur();AV.edit=null;AV.t0=0;["av_c","av_nm","av_p2p","av_cm","av_t"].forEach(function(i){$(i).value=""});
+ if(a){$("av_f").value=a.freq;$("av_m").value=a.mode;AV.lm=a.mode;var r=avRst(a.mode);$("av_rs").value=r;$("av_rr").value=r}
+ $("av_log").textContent="Log QSO";$("av_cancel").style.display="none";$("av_hint").innerHTML=""}
+function avEdit(id){var a=avCur(),q=a&&a.q.filter(function(x){return x.id===id})[0];if(!q)return;AV.edit=id;AV.t0=q.t;
+ $("av_c").value=q.call;$("av_rs").value=q.rs||"";$("av_rr").value=q.rr||"";$("av_nm").value=q.nm||"";$("av_f").value=q.f;$("av_m").value=q.mode;AV.lm=q.mode;$("av_p2p").value=q.p2p||"";$("av_cm").value=q.cm||"";$("av_t").value=avHm(q.t);
+ $("av_log").textContent="Save changes";$("av_cancel").style.display="";avHint();$("av_c").scrollIntoView({block:"center"})}
+function avHint(){var a=avCur(),c=$("av_c").value.trim().toUpperCase(),h=$("av_hint");if(!a||!c){h.innerHTML="";return}
+ var p=$("av_p2p").value.trim().toUpperCase(),pr={call:c,f:$("av_f").value,mode:$("av_m").value,t:AV.t0||Date.now(),p2p:p},k=avKey(pr),
+ dup=a.q.some(function(q){return q.id!==AV.edit&&avKey(q)===k}),
+ sp=((SP&&SP.all)||[]).filter(function(x){return x.src==="POTA"&&x.ref&&String(x.call).toUpperCase()===c})[0],o="";
+ if(dup)o+='<span style="color:var(--utc)">Duplicate: already logged on this band and mode today, so POTA won\u2019t count it twice.</span> ';
+ if(sp&&!p)o+='<button id="av_usep" style="padding:2px 8px;font-size:12px">Live spot: '+esc(sp.ref.split(",")[0])+' \u2014 use as park-to-park</button>';
+ h.innerHTML=o;var b=$("av_usep");if(b)b.onclick=function(){$("av_p2p").value=sp.ref.split(",")[0].toUpperCase();avHint()}}
+function avLog(){var a=avCur();if(!a)return;var v=function(i){return $(i).value.trim()},c=v("av_c").toUpperCase(),f=parseFloat(v("av_f"));
+ if(!c){avMsg("Enter the other station\u2019s callsign.");return}if(!(f>0)){avMsg("Enter the frequency in MHz.");return}
+ var p2p=v("av_p2p").toUpperCase();if(p2p&&!avRefOk(p2p)){avMsg("A park-to-park number should look like K-4567.");return}
+ var old=AV.edit?a.q.filter(function(q){return q.id===AV.edit})[0]:null,base=old?old.t:(AV.t0||Date.now()),tm=/^(\d{1,2}):?(\d{2})$/.exec(v("av_t")),t=base;
+ if(tm){var d=new Date(base);t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),+tm[1],+tm[2],d.getUTCSeconds())}else if(v("av_t")){avMsg("Time should look like 14:25 (UTC).");return}
+ if(t>Date.now()+60000){avMsg("That time is in the future (UTC). POTA rejects future QSOs.");return}
+ var q={id:old?old.id:lgUid(),t:t,call:c,rs:v("av_rs"),rr:v("av_rr"),nm:v("av_nm"),f:String(+f.toFixed(6)),mode:$("av_m").value,p2p:p2p,cm:v("av_cm")};
+ if(old)a.q[a.q.indexOf(old)]=q;else a.q.push(q);a.freq=q.f;a.mode=q.mode;avSave();avReset();avRender();lgToast((old?"Saved ":"Logged ")+c+" \u00b7 "+(avBand(f)||"")+" "+q.mode);$("av_c").focus()}
+function avRender(){var a=avCur();$("av_setup").style.display=a?"none":"";$("av_live").style.display=a?"":"none";avPast();if(!a)return;
+ var refs=avRefs(a.parks),dp=avDupes(a),cn=avCounts(a),td=lgDay(Date.now()),n=cn[td]||0,have=avMerged();
+ $("av_title").innerHTML="<b>"+esc(refs.join(" + "))+"</b>"+(a.pname?' <span class="dim">'+esc(a.pname)+(refs.length>1?" (first park)":"")+"</span>":"");
+ $("av_sub").textContent=a.call+(a.op?" \u00b7 "+a.op:"")+" \u00b7 started "+avDate(a.t0)+" "+avHm(a.t0)+"Z";
+ $("av_bar").style.width=Math.min(100,n*10)+"%";$("av_bar").style.background=n>=10?"var(--ok)":"var(--acc)";
+ $("av_cnt").textContent=n>=10?"Valid activation \u2713 \u00b7 "+n+" QSOs today (UTC)":n+" of 10 QSOs today (UTC)";
+ var od=Object.keys(cn).filter(function(k){return k!==td}).sort().map(function(k){return avDate(lgFrom(k,"0000"))+": "+cn[k]+(cn[k]>=10?" \u2713":"")});$("av_days").textContent=od.length?"Earlier UTC days: "+od.join(" \u00b7 "):"";
+ var nn=a.q.filter(function(q){return!have[q.id]}).length;$("av_merge").textContent="Merge into main log"+(nn?" ("+nn+" new)":"");
+ $("av_list").innerHTML=a.q.slice().sort(function(x,y){return y.t-x.t}).map(function(q){return'<div style="border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:var(--bg)"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b>'+esc(q.call)+"</b><span>"+esc(avBand(parseFloat(q.f)))+" "+esc(q.mode)+'</span><span class="dim" style="font-size:12px">'+esc(q.f)+" MHz</span>"+(q.p2p?'<span style="color:var(--ok);font-size:12px">P2P '+esc(q.p2p)+"</span>":"")+(dp[q.id]?'<span style="color:var(--utc);font-size:12px">dupe</span>':"")+(have[q.id]?'<span class="dim" style="font-size:12px">in main log \u2713</span>':"")+'<span class="dim" style="margin-left:auto;font-size:12px">'+avHm(q.t)+"Z \u00b7 "+esc(q.rs||"-")+"/"+esc(q.rr||"-")+"</span></div>"+(q.nm||q.cm?'<div class="dim" style="font-size:12px">'+esc([q.nm,q.cm].filter(Boolean).join(" \u00b7 "))+"</div>":"")+'<div style="margin-top:4px;display:flex;gap:6px"><button data-e="'+q.id+'" style="padding:2px 10px;font-size:12px">Edit</button><button data-x="'+q.id+'" style="padding:2px 10px;font-size:12px">Delete</button></div></div>'}).join("")||'<div class="dim" style="font-size:13px">No contacts yet. Log your first one above.</div>'}
+function avPast(){var l=AV.d.a.filter(function(a){return a.id!==AV.d.cur}),have=avMerged();$("av_pc").textContent=l.length?"("+l.length+")":"";
+ $("av_past").innerHTML=l.map(function(a){var u=a.q.filter(function(q){return!have[q.id]}).length;return'<div style="border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:var(--bg)"><b>'+esc(avRefs(a.parks).join(" + "))+'</b> <span class="dim" style="font-size:12px">'+esc(a.pname||"")+'</span><div class="dim" style="font-size:12px">'+avDate(a.t0)+" \u00b7 "+a.q.length+" QSOs \u00b7 "+(u?u+" not yet in main log":"all in main log")+'</div><div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap"><button data-ao="'+a.id+'" style="padding:2px 10px;font-size:12px">Open</button><button data-am="'+a.id+'" style="padding:2px 10px;font-size:12px">Merge</button><button data-ae="'+a.id+'" style="padding:2px 10px;font-size:12px">Export</button><button data-ad="'+a.id+'" style="padding:2px 10px;font-size:12px">Delete</button></div></div>'}).join("")||'<div class="dim" style="font-size:13px">Finished activations show up here.</div>'}
+function avLook(){var r=avRefs($("av_park").value)[0],m=$("av_pinfo");AV.pk=null;if(!r||!avRefOk(r)){m.textContent="Type the park number first, like K-1234.";return}m.textContent="Looking up "+r+"\u2026";
+ fetch("https://api.pota.app/park/"+encodeURIComponent(r)).then(function(x){if(!x.ok)throw 0;return x.json()}).then(function(j){if(!j||!(j.reference||j.name))throw 0;var g=j.grid6||j.grid4||"",ld=String(j.locationDesc||""),st=/^US-/.test(ld)?ld.slice(3).split(",")[0]:"";
+  AV.pk={ref:r,name:j.name||"",grid:g,st:st,lat:typeof j.latitude==="number"?j.latitude:null,lon:typeof j.longitude==="number"?j.longitude:null};
+  m.textContent=(j.name||r)+(ld?" \u00b7 "+ld:"")+(g?" \u00b7 grid "+g:"")}).catch(function(){m.textContent="Couldn\u2019t look that up (offline, or not found). You can still start. Only the park number is needed."})}
+function avStart(){var refs=avRefs($("av_park").value),v=function(i){return $(i).value.trim()};
+ if(!refs.length||refs.some(function(r){return!avRefOk(r)})){avMsg("Enter the park number like K-1234. For a two-fer, separate the numbers with commas.");return}
+ var f=parseFloat(v("av_freq"));if(!(f>0)){avMsg("Enter your starting frequency in MHz.");return}var call=v("av_call").toUpperCase();if(!call){avMsg("Enter your callsign.");return}
+ var pk=AV.pk&&AV.pk.ref===refs[0]?AV.pk:null,a={id:lgUid(),parks:refs.join(","),pname:pk?pk.name:"",pgrid:pk?pk.grid:"",pst:pk?pk.st:"",plat:pk?pk.lat:null,plon:pk?pk.lon:null,call:call,op:v("av_op"),freq:String(+f.toFixed(6)),mode:$("av_mode").value,pwr:v("av_pwr"),t0:Date.now(),q:[]};
+ AV.d.a.unshift(a);AV.d.cur=a.id;avSave();avReset();avRender();avMsg("Activation started. Good luck!")}
+function avShow(){if(!AV.d)AV.d=avLoad();if(!$("av_call").value)$("av_call").value=String(D.call||"").toUpperCase();var L=D.ls||{};if(!$("av_op").value)$("av_op").value=L.nm||"";if(!$("av_pwr").value)$("av_pwr").value=L.pw||"";
+ if(avCur()&&!$("av_f").value&&!AV.edit)avReset();
+ if(!AV.iv)AV.iv=setInterval(function(){if(D.tab==="act")$("av_clock").textContent=new Date().toISOString().slice(11,19)+"Z"},1000);avRender()}
+(function(){var o=LGMODES.map(function(m){return'<option value="'+m+'">'+m+"</option>"}).join("");$("av_mode").innerHTML=o;$("av_m").innerHTML=o;AV.d=avLoad();
+ $("av_look").onclick=avLook;$("av_start").onclick=avStart;$("av_log").onclick=avLog;$("av_cancel").onclick=function(){avReset()};$("av_clr").onclick=function(){avReset()};
+ $("av_c").oninput=function(){if(!AV.edit){if(!AV.t0&&this.value){AV.t0=Date.now();$("av_t").value=avHm(AV.t0)}if(!this.value){AV.t0=0;$("av_t").value=""}}avHint()};
+ ["av_f","av_p2p"].forEach(function(i){$(i).oninput=avHint});
+ $("av_m").onchange=function(){var o=avRst(AV.lm),n=avRst(this.value);if($("av_rs").value===o)$("av_rs").value=n;if($("av_rr").value===o)$("av_rr").value=n;AV.lm=this.value;avHint()};
+ $("av_live").onkeydown=function(e){if(e.key==="Enter"&&e.target.tagName==="INPUT"){e.preventDefault();avLog()}};
+ $("av_list").onclick=function(e){var b=e.target.closest("button"),a=avCur();if(!b||!a)return;if(b.dataset.e)avEdit(b.dataset.e);else if(b.dataset.x&&confirm("Delete this QSO from the activation? (A copy already merged into your main log stays there.)")){a.q=a.q.filter(function(q){return q.id!==b.dataset.x});avSave();if(AV.edit===b.dataset.x)avReset();avRender()}};
+ $("av_merge").onclick=function(){var a=avCur();if(a)avMerge(a)};$("av_exp").onclick=function(){var a=avCur();if(a)avExport(a)};
+ $("av_end").onclick=function(){var a=avCur();if(!a)return;var have=avMerged(),u=a.q.filter(function(q){return!have[q.id]}).length;if(!confirm("End this activation? It moves to Past activations, where you can reopen, merge or export it any time."+(u?"\n\n"+u+" QSO"+(u>1?"s are":" is")+" not in your main log yet.":"")))return;AV.d.cur=null;avSave();avReset();avRender();avMsg(u?"Activation ended. Remember to merge or export it.":"Activation ended.")};
+ $("av_past").onclick=function(e){var b=e.target.closest("button");if(!b)return;var id=b.dataset.ao||b.dataset.am||b.dataset.ae||b.dataset.ad,a=avById(id);if(!a)return;
+  if(b.dataset.ao){AV.d.cur=a.id;avSave();avReset();avRender()}else if(b.dataset.am)avMerge(a);else if(b.dataset.ae)avExport(a);else if(b.dataset.ad&&confirm("Delete this whole activation log? QSOs already merged into your main log stay there.")){AV.d.a=AV.d.a.filter(function(x){return x.id!==a.id});if(AV.d.cur===a.id)AV.d.cur=null;avSave();avRender()}}})();
 if(D.signed&&D.call&&D.lat&&D.lon)enterApp();else openGate();
 })();
 
