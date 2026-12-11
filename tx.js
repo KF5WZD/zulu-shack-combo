@@ -7,12 +7,12 @@
   var D = Z.D, $ = Z.$, save = Z.save, esc = Z.esc;
   var card = $("tx_card"); if (!card) return;
   var SUPPORTED = !!(navigator.serial && window.AudioContext);
-  var T = D.tx = D.tx || {}; var def = { baud: 4800, stop: 2, wpm: 18, hz: 700, vol: 30, lead: 200, out: "", inDev: "", auto: 1, sq: 11 };
+  var T = D.tx = D.tx || {}; var def = { baud: 4800, stop: 2, wpm: 18, hz: 700, vol: 30, lead: 200, out: "", inDev: "", auto: 1, sq: 11, gain: 0 };
   Object.keys(def).forEach(function (k) { if (T[k] == null) T[k] = def[k]; });
   var MAXSEC = 180;
 
   var port = null, writer = null, reader = null, rbuf = "", freqTxt = "", connected = false;
-  var ctx = null, nodes = [], txOn = false, endTimer = 0, progTimer = 0, tStart = 0, tLen = 0, armed = false;
+  var autoIv = 0, ctx = null, nodes = [], txOn = false, endTimer = 0, progTimer = 0, tStart = 0, tLen = 0, armed = false;
 
   var S = 'style="font-size:calc(13px*var(--ts,1))"';
   function opts(list, cur) { return list.map(function (o) { var v = o[0], l = o[1]; return '<option value="' + v + '"' + (String(v) === String(cur) ? " selected" : "") + ">" + l + "</option>"; }).join(""); }
@@ -35,21 +35,28 @@
     '<div class="dim" ' + S + ' style="margin-top:3px;text-align:center">Tap the waterfall to lock the decoder onto a tone. The red dashes mark the tone you send.</div>' +
     '<div id="rx_out" aria-live="polite" style="margin-top:8px;min-height:90px;max-height:200px;overflow-y:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:calc(17px*var(--ts,1));line-height:1.4;white-space:pre-wrap;word-break:break-word"></div>' +
     '<div class="row" style="margin-top:6px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><span id="rx_calls" class="row" style="gap:8px"></span><button id="rx_clr" style="margin-left:auto">Clear</button></div>' +
+    '<div id="au" style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px"><div class="dim" ' + S + ' style="letter-spacing:1px">AUDIO</div>' +
+    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="rx_dev">Listen from</label><select id="rx_dev" style="flex:1;min-width:0"><option value="">Default microphone / line in</option></select><button id="tx_names" title="Asks the browser for permission so devices are listed by name">Show names</button></div>' +
+    '<div id="au_in" ' + S + ' style="margin:4px 0;line-height:1.4"></div>' +
+    '<div class="row" style="gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" ' + S + '>Input gain</span><input id="rx_gain" type="range" min="-12" max="30" step="1" style="flex:1;min-width:120px"><span id="rx_gv" class="dim" ' + S + ' style="min-width:48px"></span></div>' +
+    '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="dim" ' + S + ' style="width:78px">Input level</span><div style="flex:1;height:8px;border-radius:5px;background:var(--bg);overflow:hidden"><div id="rx_lvl" style="height:100%;width:0;background:var(--ok)"></div></div></div>' +
+    '<div class="row" style="margin-top:12px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_out">Sound out to</label><select id="tx_out" style="flex:1;min-width:0"><option value="">Default speaker</option></select></div>' +
+    '<div id="au_out" ' + S + ' style="margin:4px 0;line-height:1.4"></div>' +
+    '<div class="row" style="gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" ' + S + '>Send level</span><input id="tx_vol" type="range" min="5" max="100" step="1" style="flex:1;min-width:120px"><span id="tx_vv" class="dim" ' + S + ' style="min-width:40px"></span></div>' +
+    '<div id="mt" style="margin-top:8px"></div>' +
+    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><button id="tx_auto" title="Raises the tone step by step until the radio shows ALC, then backs off">Auto-set send level</button><button id="tx_tune" title="Sends a steady tone for 3 seconds">Tune 3 s</button></div>' +
+    '<div class="dim" ' + S + ' style="margin-top:6px;line-height:1.45">Set your computer\'s volume for the USB audio device once and leave it. Use Send level here to adjust. Keep the ALC low: it should barely move. Too much level makes a distorted signal. Both buttons transmit, so use a dummy load or a clear frequency.</div></div>' +
     '<details id="tx_adv" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:calc(13px*var(--ts,1))">Radio and audio settings</summary>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_baud">Serial speed</label><select id="tx_baud">' + opts([[4800, "4800"], [9600, "9600"], [19200, "19200"], [38400, "38400"]], T.baud) + '</select>' +
     '<label class="dim" ' + S + ' for="tx_stop">Stop bits</label><select id="tx_stop">' + opts([[2, "2"], [1, "1"]], T.stop) + '</select></div>' +
     '<div class="dim" ' + S + ' style="margin:4px 0">Must match the radio\'s CAT RATE (menu 009). Try 2 stop bits first.</div>' +
-    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_out">Sound out to</label><select id="tx_out" style="flex:1;min-width:0"><option value="">Default speaker</option></select><button id="tx_names">Show names</button></div>' +
-    '<div class="dim" ' + S + ' style="margin:4px 0">Pick the USB audio device that feeds the radio\'s DATA jack. "Show names" asks the browser for permission so the devices are listed by name.</div>' +
-    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="rx_dev">Listen from</label><select id="rx_dev" style="flex:1;min-width:0"><option value="">Default microphone / line in</option></select></div>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_lead">Delay before tone</label><select id="tx_lead">' + opts([[100, "0.1 s"], [200, "0.2 s"], [400, "0.4 s"], [800, "0.8 s"]], T.lead) + '</select></div></details>' +
     '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" ' + S + '>Speed</span><input id="tx_wpm" type="range" min="4" max="60" step="1" style="flex:1;min-width:120px"><span id="tx_wv" class="dim" ' + S + ' style="min-width:64px"></span></div>' +
-    '<div class="row" style="margin-top:6px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" ' + S + '>Tone</span><input id="tx_hz" type="number" inputmode="numeric" min="300" max="1200" step="10" style="width:78px"><span class="dim" ' + S + '>Hz</span><span class="dim" ' + S + ' style="margin-left:8px">Level</span><input id="tx_vol" type="range" min="5" max="100" step="1" style="flex:1;min-width:100px"><span id="tx_vv" class="dim" ' + S + ' style="min-width:40px"></span></div>' +
-    '<div class="dim" ' + S + ' style="margin:4px 0">Set the level so the radio\'s ALC stays low. Too much level makes a poor signal.</div>' +
+    '<div class="row" style="margin-top:6px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" ' + S + '>Tone</span><input id="tx_hz" type="number" inputmode="numeric" min="300" max="1200" step="10" style="width:78px"><span class="dim" ' + S + '>Hz</span></div>' +
     '<textarea id="tx_txt" rows="3" placeholder="Type what to send" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" style="width:100%;margin-top:6px;box-sizing:border-box;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-family:ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase"></textarea>' +
     '<div class="row" style="margin-top:6px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><button id="tx_m1">CQ</button><button id="tx_m2">My call</button><button id="tx_m3">73</button><button id="tx_m4">AR</button><button id="tx_m5">SK</button><button id="tx_clr">Clear</button></div>' +
     '<label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;line-height:1.4"><input id="tx_ok" type="checkbox" style="width:24px;height:24px;flex:none"><span ' + S + '>I am licensed, I am on a frequency I may use (or a dummy load), and I am ready to transmit.</span></label>' +
-    '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><button id="tx_go" class="on" style="padding:12px 22px;font-weight:700">Send</button><button id="tx_tune" title="Sends a steady tone for 3 seconds to set the level">Tune 3 s</button>' +
+    '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><button id="tx_go" class="on" style="padding:12px 22px;font-weight:700">Send</button>' +
     '<button id="tx_stop_b" style="padding:12px 22px;font-weight:700;background:#8a2b2b;border-color:#c25b5b;color:#fff">STOP</button></div>' +
     '<div style="height:8px;border-radius:5px;background:var(--bg);margin-top:10px;overflow:hidden"><div id="tx_pr" style="height:100%;width:0;background:var(--acc)"></div></div>' +
     '<div id="tx_msg" class="dim" ' + S + ' style="margin-top:6px;min-height:20px"></div>';
@@ -75,7 +82,15 @@
       }).catch(function () { lost(); });
     })();
   }
+  var meters = { alc: null, po: null, swr: null }, peaks = { alc: 0, po: 0, swr: 0 }, pollIv = 0;
+  var MT = [["alc", "ALC", "RM4;"], ["po", "Power", "RM5;"], ["swr", "SWR", "RM6;"]];
+  $("mt").innerHTML = MT.map(function (m) { return '<div style="display:flex;align-items:center;gap:8px;margin-top:4px"><span class="dim" ' + S + ' style="width:78px">' + m[1] + '</span><div style="flex:1;height:8px;border-radius:5px;background:var(--bg);overflow:hidden"><div id="mt_' + m[0] + '" style="height:100%;width:0;background:var(--acc)"></div></div><span id="mp_' + m[0] + '" class="dim" ' + S + ' style="min-width:92px;text-align:right"></span></div>'; }).join("");
+  function meterShow() { MT.forEach(function (m) { var k = m[0], v = meters[k]; $("mt_" + k).style.width = (v == null ? 0 : Math.min(100, v / 255 * 100)) + "%"; $("mp_" + k).textContent = peaks[k] ? "peak " + peaks[k] : ""; }); }
+  function meterReset() { meters = { alc: null, po: null, swr: null }; peaks = { alc: 0, po: 0, swr: 0 }; meterShow(); }
+  function startPoll() { clearInterval(pollIv); pollIv = setInterval(function () { if (!txOn) return; MT.forEach(function (m) { wr(m[2]); }); }, 220); }
   function onCat(m) {
+    var r = m.match(/^RM([456])(\d{3});$/);
+    if (r) { var k = r[1] === "4" ? "alc" : r[1] === "5" ? "po" : "swr", v = parseInt(r[2], 10); meters[k] = v; if (v > peaks[k]) peaks[k] = v; meterShow(); return; }
     var f = m.match(/FA(\d{7,9});/);
     if (f) { var hz = parseInt(f[1], 10); freqTxt = (hz / 1e6).toFixed(6).replace(/(\d)(\d{3})$/, "$1.$2"); $("tx_fq").textContent = freqTxt + " MHz"; if (connected !== true) { connected = true; status("Connected"); msg("The radio answered. Ready."); } }
   }
@@ -111,13 +126,14 @@
       var rs = $("rx_dev"), ins = l.filter(function (d) { return d.kind === "audioinput"; });
       rs.innerHTML = '<option value="">Default microphone / line in</option>' + ins.map(function (d, i) { return '<option value="' + esc(d.deviceId) + '">' + esc(d.label || "Input " + (i + 1)) + "</option>"; }).join("");
       rs.value = T.inDev || ""; if (rs.value !== (T.inDev || "")) rs.value = "";
+      outLine();
     }).catch(function () { });
   }
   $("tx_names").onclick = function () {
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) { s.getTracks().forEach(function (t) { t.stop(); }); listOut(); msg("Devices listed."); }).catch(function () { msg("Permission was refused, so only generic names are shown."); listOut(); });
   };
   listOut();
-  $("tx_out").onchange = function () { T.out = this.value; save(); };
+  $("tx_out").onchange = function () { T.out = this.value; save(); outLine(); };
   $("tx_baud").onchange = $("tx_stop").onchange = function () { T.baud = +$("tx_baud").value; T.stop = +$("tx_stop").value; save(); };
   $("tx_lead").onchange = function () { T.lead = +this.value; save(); };
   $("tx_wpm").oninput = function () { T.wpm = +this.value; refreshLabels(); save(); };
@@ -134,7 +150,7 @@
   $("tx_ok").onchange = function () { armed = this.checked; };
 
   /* ---------- listening: waterfall + decoder ---------- */
-  var FMIN = 200, FMAX = 1400, rctx = null, rstream = null, rsrc = null, rana = null, rproc = null, rmute = null, rdec = null, rraf = 0, rfbuf = null, rimg = null, rlast = 0, rcand = 0, rlastc = 0, rtick = 0, rmx = 0, routText = "", rspace = true;
+  var rgain = null, FMIN = 200, FMAX = 1400, rctx = null, rstream = null, rsrc = null, rana = null, rproc = null, rmute = null, rdec = null, rraf = 0, rfbuf = null, rimg = null, rlast = 0, rcand = 0, rlastc = 0, rtick = 0, rmx = 0, routText = "", rspace = true;
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   var cv = $("rx_cv"), rout = $("rx_out");
   $("rx_auto").checked = !!T.auto;
@@ -191,7 +207,7 @@
     if (now - rlast > 45) { rlast = now; rxDraw(); }
     $("rx_lamp").style.background = rdec && rdec.st ? "#7fd4a0" : "#33404f";
     if (now - rtick > 250) {
-      rtick = now; var s = "Listening";
+      rtick = now; var s = "Listening"; var lv = $("rx_lvl"); lv.style.width = clamp(rmx, 0, 1) * 100 + "%"; lv.style.background = rmx > 0.95 ? "var(--bad)" : rmx > 0.7 ? "#e3b341" : "var(--ok)";
       if (rmx > 0.004) rheard = now;
       if (rmx > 0.99 && rdec && !rdec.sig) s = "Input is clipping"; else if (now - rheard > 5000) s = "No sound heard. Check the input";
       else if (rdec && rdec.sig) s = "Decoding " + rdec.wpmNow() + " WPM"; else s = "Listening";
@@ -210,18 +226,33 @@
       rproc = rctx.createScriptProcessor(2048, 1, 1); rmute = rctx.createGain(); rmute.gain.value = 0;
       rdec = new CW.Dec(rctx.sampleRate, rxChar); rdec.f = T.rxHz || T.hz; rdec.setBw(120); rdec.sq = T.sq || 11; rdec.auto = true;
       rproc.onaudioprocess = function (e) { var x = e.inputBuffer.getChannelData(0), i, m = 0, v; for (i = 0; i < x.length; i++) { v = x[i] < 0 ? -x[i] : x[i]; if (v > m) m = v; } if (m > rmx) rmx = m; rdec.process(x); };
-      rsrc = rctx.createMediaStreamSource(st); rsrc.connect(rana); rsrc.connect(rproc); rproc.connect(rmute); rmute.connect(rctx.destination);
+      rgain = rctx.createGain(); rgain.gain.value = Math.pow(10, (T.gain || 0) / 20); rgain.connect(rana); rgain.connect(rproc);
+      rsrc = rctx.createMediaStreamSource(st); rsrc.connect(rgain); rproc.connect(rmute); rmute.connect(rctx.destination);
       cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); rimg = null; rlast0 = rheard = performance.now(); markers();
-      $("rx_go").textContent = "Stop listening"; rraf = requestAnimationFrame(rxUi); listOut();
+      $("rx_go").textContent = "Stop listening"; inLine(st.getAudioTracks()[0] && st.getAudioTracks()[0].label); rraf = requestAnimationFrame(rxUi); listOut();
     }).catch(function (e) { var n = e && e.name; $("rx_info").textContent = n === "NotAllowedError" ? "Audio input blocked. Allow it in the browser's site settings." : "Could not open the audio input."; });
   }
   function rxStop() {
     cancelAnimationFrame(rraf); try { if (rproc) rproc.onaudioprocess = null; } catch (e) { }
     if (rstream) { rstream.getTracks().forEach(function (t) { t.stop(); }); rstream = null; }
     if (rctx) { var c = rctx; rctx = null; try { c.close(); } catch (e) { } }
-    rana = rproc = rmute = rsrc = rdec = null; $("rx_go").textContent = "Start listening"; $("rx_info").textContent = ""; $("rx_lamp").style.background = "#33404f"; $("rx_wf").style.borderColor = "transparent";
+    rana = rproc = rmute = rsrc = rdec = rgain = null; $("rx_lvl").style.width = "0"; inLine(); $("rx_go").textContent = "Start listening"; $("rx_info").textContent = ""; $("rx_lamp").style.background = "#33404f"; $("rx_wf").style.borderColor = "transparent";
   }
   $("rx_go").onclick = function () { if (rstream) rxStop(); else rxStart(); };
+  function inLine(label) {
+    var el = $("au_in");
+    if (!label) { el.innerHTML = '<span class="dim">Not listening. Tap Start listening to see which input is in use.</span>'; return; }
+    var usb = /usb/i.test(label);
+    el.innerHTML = 'Listening to: <b>' + esc(label) + '</b> ' + (usb ? '<span style="color:var(--ok)">(USB audio device)</span>' : '<br><span style="color:#e3b341">This does not look like a USB audio device. If your radio is on a USB sound card, choose it in Listen from.</span>');
+  }
+  function outLine() {
+    var sel = $("tx_out"), el = $("au_out"), t = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "";
+    if (!T.out) el.innerHTML = 'Sending to: <b>your computer\'s default speaker</b><br><span style="color:#e3b341">Choose the radio\'s USB audio device above, or the tone will not reach the radio.</span>';
+    else el.innerHTML = 'Sending to: <b>' + esc(t) + '</b> ' + (/usb/i.test(t) ? '<span style="color:var(--ok)">(USB audio device)</span>' : "");
+  }
+  inLine();
+  $("rx_gain").value = T.gain; $("rx_gv").textContent = (T.gain > 0 ? "+" : "") + T.gain + " dB";
+  $("rx_gain").oninput = function () { T.gain = +this.value; $("rx_gv").textContent = (T.gain > 0 ? "+" : "") + T.gain + " dB"; if (rgain) rgain.gain.value = Math.pow(10, T.gain / 20); save(); };
   $("rx_auto").onchange = function () { T.auto = this.checked ? 1 : 0; save(); };
   $("rx_dev").onchange = function () { T.inDev = this.value; save(); if (rstream) rxStart(); };
   $("rx_wf").addEventListener("pointerdown", function (e) {
@@ -247,26 +278,29 @@
   function releaseAudio() { nodes.forEach(function (n) { try { n.stop && n.stop(); n.disconnect(); } catch (e) { } }); nodes = []; if (ctx) { var c = ctx; ctx = null; setTimeout(function () { try { c.close(); } catch (e) { } }, 300); } }
   function pttOff() { txOn = false; return wr("TX0;"); }
   function endTx(note) {
-    clearTimeout(endTimer); clearInterval(progTimer); releaseAudio();
+    clearTimeout(endTimer); clearInterval(progTimer); clearInterval(pollIv); clearInterval(autoIv); releaseAudio();
     if (txOn) { pttOff(); setTimeout(function () { wr("TX0;"); }, 150); }
-    $("tx_pr").style.width = "0"; $("tx_go").disabled = $("tx_tune").disabled = false; status(connected ? "Connected" : "Not connected"); if (note) msg(note);
+    $("tx_pr").style.width = "0"; $("tx_go").disabled = $("tx_tune").disabled = $("tx_auto").disabled = false; status(connected ? "Connected" : "Not connected"); if (note) msg(note);
   }
   function abortTx() { if (txOn || ctx) endTx("Stopped."); }
+  function makeCtx() {
+    var AC = window.AudioContext, o = {}; if (T.out) o.sinkId = T.out;
+    try { return new AC(o); } catch (e) { if (T.out) { msg("Could not use the chosen output device. Choose it again in Sound out to. Nothing was sent."); return null; } return new AC(); }
+  }
   function begin(evs, len, label) {
     if (!connected) { msg("Connect the radio first."); return; }
     if (!armed) { msg("Tick the box to confirm you are ready to transmit."); return; }
     if (len > MAXSEC) { msg("That message is too long (limit " + MAXSEC + " seconds)."); return; }
-    var AC = window.AudioContext, o = {}; if (T.out) o.sinkId = T.out;
-    try { ctx = new AC(o); } catch (e) { ctx = new AC(); }
+    ctx = makeCtx(); if (!ctx) return;
     var lead = T.lead / 1000, vol = Math.pow(T.vol / 100, 2) * 0.9;
     var g = ctx.createGain(); g.gain.value = 0; g.connect(ctx.destination); nodes.push(g);
     var osc = ctx.createOscillator(); osc.type = "sine"; osc.frequency.value = T.hz; osc.connect(g); nodes.push(osc);
     var t0 = ctx.currentTime + lead + 0.05, r = 0.005;
     evs.forEach(function (e) { g.gain.setTargetAtTime(vol, t0 + e[0], r / 3); g.gain.setTargetAtTime(0, t0 + e[1], r / 3); });
     osc.start();
-    $("tx_go").disabled = $("tx_tune").disabled = true;
+    $("tx_go").disabled = $("tx_tune").disabled = $("tx_auto").disabled = true;
     txOn = true; status("TRANSMITTING"); msg(label);
-    wr("TX1;");
+    meterReset(); wr("TX1;"); startPoll();
     tLen = lead + 0.05 + len + 0.3; tStart = performance.now();
     progTimer = setInterval(function () { $("tx_pr").style.width = Math.min(100, (performance.now() - tStart) / 10 / tLen) + "%"; }, 100);
     endTimer = setTimeout(function () { endTx("Done."); }, tLen * 1000 + 100);
@@ -276,6 +310,31 @@
     var e = events(text, T.wpm); if (!e.ev.length) { msg("Nothing there can be sent as Morse."); return; }
     begin(e.ev, e.len, "Sending at " + T.wpm + " WPM" + (freqTxt ? " on " + freqTxt + " MHz" : "") + (e.bad ? ". Skipped: " + e.bad : ""));
   };
+  $("tx_auto").onclick = function () {
+    if (!connected) { msg("Connect the radio first."); return; }
+    if (!armed) { msg("Tick the box to confirm you are ready to transmit."); return; }
+    ctx = makeCtx(); if (!ctx) return;
+    var g = ctx.createGain(); g.gain.value = 0; g.connect(ctx.destination); nodes.push(g);
+    var osc = ctx.createOscillator(); osc.type = "sine"; osc.frequency.value = T.hz; osc.connect(g); osc.start(); nodes.push(osc);
+    var set = function (p) { g.gain.setTargetAtTime(Math.pow(p / 100, 2) * 0.9, ctx.currentTime, 0.015); };
+    $("tx_go").disabled = $("tx_tune").disabled = $("tx_auto").disabled = true;
+    meterReset(); txOn = true; status("TRANSMITTING"); msg("Finding the send level..."); wr("TX1;"); startPoll();
+    var lv = [], p; for (p = 5; p <= 80; p += 5) lv.push(p);
+    var i = -1, base = null, left = 0;
+    endTimer = setTimeout(function () { endTx("Stopped."); }, 14000);
+    autoIv = setInterval(function () {
+      if (!txOn) { clearInterval(autoIv); return; }
+      var a = meters.alc;
+      if (i === -1) {
+        if (a == null) { if (++left > 3) { endTx("The radio did not report its ALC meter, so the level can't be set automatically. Use Tune 3 s and watch the radio's ALC meter."); } return; }
+        base = a; i = 0; set(lv[0]); return;
+      }
+      if (a != null && a >= base + 10) { var L = lv[i]; var nv = Math.max(5, Math.round(L * 0.8)); endTx("ALC began to rise at " + L + "%. Send level set to " + nv + "%."); setVol(nv); return; }
+      i++; if (i >= lv.length) { endTx("ALC did not move up to 80%. Send level set to 50%. If the power looks low, raise the radio's DATA IN level."); setVol(50); return; }
+      set(lv[i]); $("tx_msg").textContent = "Finding the send level... " + lv[i] + "%";
+    }, 450);
+  };
+  function setVol(v) { T.vol = v; $("tx_vol").value = v; refreshLabels(); save(); }
   $("tx_tune").onclick = function () { begin([[0, 3]], 3, "Tuning tone for 3 seconds"); };
   $("tx_stop_b").onclick = function () { abortTx(); wr("TX0;"); msg("Stopped."); };
   document.addEventListener("visibilitychange", function () { if (document.hidden && txOn) abortTx(); });
