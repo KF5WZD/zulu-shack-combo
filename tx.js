@@ -42,10 +42,10 @@
     '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="dim" ' + S + ' style="width:78px">Input level</span><div style="flex:1;height:8px;border-radius:5px;background:var(--bg);overflow:hidden"><div id="rx_lvl" style="height:100%;width:0;background:var(--ok)"></div></div></div>' +
     '<div class="row" style="margin-top:12px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_out">Sound out to</label><select id="tx_out" style="flex:1;min-width:0"><option value="">Default speaker</option></select></div>' +
     '<div id="au_out" ' + S + ' style="margin:4px 0;line-height:1.4"></div>' +
-    '<div class="row" style="gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" ' + S + '>Send level</span><input id="tx_vol" type="range" min="5" max="100" step="1" style="flex:1;min-width:120px"><span id="tx_vv" class="dim" ' + S + ' style="min-width:40px"></span></div>' +
+    '<div class="row" style="gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" ' + S + '>Send level</span><input id="tx_vol" type="range" min="1" max="100" step="1" style="flex:1;min-width:120px"><span id="tx_vv" class="dim" ' + S + ' style="min-width:40px"></span></div>' +
     '<div id="mt" style="margin-top:8px"></div>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><button id="tx_auto" title="Raises the tone step by step until the radio shows ALC, then backs off">Auto-set send level</button><button id="tx_tune" title="Sends a steady tone for 3 seconds">Tune 3 s</button></div>' +
-    '<div class="dim" ' + S + ' style="margin-top:6px;line-height:1.45">Set your computer\'s volume for the USB audio device once and leave it. Use Send level here to adjust. Keep the ALC low: it should barely move. Too much level makes a distorted signal. Both buttons transmit, so use a dummy load or a clear frequency.</div></div>' +
+    '<div class="dim" ' + S + ' style="margin-top:6px;line-height:1.45">The FT-450D\'s DATA jack has a fixed, small input level (about 60 mV) and no adjustment, so the level has to be set here and on the computer. Turn the computer\'s volume for the USB audio device well down (try 10 to 25%), then use Send level. Keep the ALC low: it should barely move. Too much level makes a distorted signal. Both buttons transmit, so use a dummy load or a clear frequency.</div></div>' +
     '<details id="tx_adv" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:calc(13px*var(--ts,1))">Radio and audio settings</summary>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_baud">Serial speed</label><select id="tx_baud">' + opts([[4800, "4800"], [9600, "9600"], [19200, "19200"], [38400, "38400"]], T.baud) + '</select>' +
     '<label class="dim" ' + S + ' for="tx_stop">Stop bits</label><select id="tx_stop">' + opts([[2, "2"], [1, "1"]], T.stop) + '</select></div>' +
@@ -319,7 +319,7 @@
     var set = function (p) { g.gain.setTargetAtTime(Math.pow(p / 100, 2) * 0.9, ctx.currentTime, 0.015); };
     $("tx_go").disabled = $("tx_tune").disabled = $("tx_auto").disabled = true;
     meterReset(); txOn = true; status("TRANSMITTING"); msg("Finding the send level..."); wr("TX1;"); startPoll();
-    var lv = [], p; for (p = 5; p <= 80; p += 5) lv.push(p);
+    var lv = [1, 2, 3, 4, 5, 7, 10, 14, 20, 28, 40, 56, 80];
     var i = -1, base = null, left = 0;
     endTimer = setTimeout(function () { endTx("Stopped."); }, 14000);
     autoIv = setInterval(function () {
@@ -329,8 +329,8 @@
         if (a == null) { if (++left > 3) { endTx("The radio did not report its ALC meter, so the level can't be set automatically. Use Tune 3 s and watch the radio's ALC meter."); } return; }
         base = a; i = 0; set(lv[0]); return;
       }
-      if (a != null && a >= base + 10) { var L = lv[i]; var nv = Math.max(5, Math.round(L * 0.8)); endTx("ALC began to rise at " + L + "%. Send level set to " + nv + "%."); setVol(nv); return; }
-      i++; if (i >= lv.length) { endTx("ALC did not move up to 80%. Send level set to 50%. If the power looks low, raise the radio's DATA IN level."); setVol(50); return; }
+      if (a != null && a >= base + 10) { var L = lv[i]; var nv = Math.max(1, Math.round(L * 0.8)); endTx("ALC began to rise at " + L + "%. Send level set to " + nv + "%."); setVol(nv); return; }
+      i++; if (i >= lv.length) { endTx("ALC did not move up to 80%. Send level set to 50%. If the power looks low, raise your computer's volume for the USB audio device."); setVol(50); return; }
       set(lv[i]); $("tx_msg").textContent = "Finding the send level... " + lv[i] + "%";
     }, 450);
   };
