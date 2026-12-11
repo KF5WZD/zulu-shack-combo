@@ -12,14 +12,15 @@ var FEATS=[
  {id:"sat",name:"Satellites",desc:"When satellites pass over you."},
  {id:"air",name:"Aircraft",desc:"Planes overhead, for aircraft scatter."},
  {id:"morse",name:"Morse code",desc:"Decode code from your radio, and practice sending and copying."},
+ {id:"tx",name:"Send Morse (advanced)",desc:"Send Morse from your computer to your radio. Needs Chrome or Edge on a computer, and a cable to the radio.",needs:"serial"},
  {id:"msgs",name:"Messages",desc:"Text messages sent by sound between radios.",soon:true}
 ];
-var TABF={prop:"spots",log:"log",act:"pota",park:"pota",sat:"sat",air:"air",cw:"morse",tr:"morse",msg:"msgs"};
+var TABF={prop:"spots",log:"log",act:"pota",park:"pota",sat:"sat",air:"air",cw:"morse",tr:"morse",tx:"tx",msg:"msgs"};
 var PRESET={
- simple:{spots:1,log:1,pota:0,sat:0,air:0,morse:0,msgs:0},
- all:{spots:1,log:1,pota:1,sat:1,air:1,morse:1,msgs:0}
+ simple:{spots:1,log:1,pota:0,sat:0,air:0,morse:0,tx:0,msgs:0},
+ all:{spots:1,log:1,pota:1,sat:1,air:1,morse:1,tx:0,msgs:0}
 };
-var SUBN={log:"Logbook",act:"Activate",park:"Parks",sat:"Satellites",air:"Planes",cw:"Decoder",tr:"Practice",msg:"Messages"};
+var SUBN={log:"Logbook",act:"Activate",park:"Parks",sat:"Satellites",air:"Planes",cw:"Decoder",tr:"Practice",tx:"Send",msg:"Messages"};
 var ICON={
  home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
  pin:'<path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12z"/><circle cx="12" cy="9" r="2.500"/>',
@@ -34,10 +35,11 @@ var GROUPS=[
  {g:"spots",label:"Spots",icon:"pin",tabs:["prop"]},
  {g:"log",label:"Log",icon:"book",tabs:["log","act","park"]},
  {g:"sky",label:"Sky",icon:"sky",tabs:["sat","air"]},
- {g:"code",label:"Code",icon:"code",tabs:["cw","tr"]},
+ {g:"code",label:"Code",icon:"code",tabs:["cw","tr","tx"]},
  {g:"msgs",label:"Messages",icon:"msg",tabs:["msg"]},
  {g:"more",label:"More",icon:"dots",tabs:["more"]}
 ];
+function featList(){return FEATS.filter(function(f){return f.needs!=="serial"||!!navigator.serial})}
 var NAV=window.NAV={entered:entered,allow:allow,sync:sync,open:openChooser,vis:vis};
 
 /* dev override: ?msgs=on / ?msgs=off */
@@ -127,7 +129,7 @@ function renderCard(){
  var c=ensureCard();
  c.innerHTML='<h2 style="margin:0 0 4px">Features</h2><div class="dim" style="color:var(--dim)">Choose what you want to see. You can change this any time.</div>'+
   '<div class="nf-pre"><button data-pre="simple">Simple<br><small>Spots and logbook</small></button><button data-pre="all">Everything<br><small>All features</small></button></div>'+
-  FEATS.map(rowHTML).join("")+
+  featList().map(rowHTML).join("")+
   '<h3 style="margin:14px 0 0">Text size</h3>'+tsHTML()+
   '<label class="nf-row"><input type="checkbox" data-hlp="1"'+(D.hlpOff?'':' checked')+'><span><b>Show help the first time I open each screen</b><small>A short note in plain words. The ? Help button is always there.</small></span></label>';
  bindCommon(c,true)}
@@ -154,7 +156,7 @@ function renderChooser(){
   '<button class="nf-card'+(pick==="simple"?' sel':'')+'" data-pick="simple"><b>Simple</b><span>Home, live spots and your logbook. Easy and uncluttered.</span></button>'+
   '<button class="nf-card'+(pick==="all"?' sel':'')+'" data-pick="all"><b>Everything</b><span>All the features: parks, satellites, aircraft and Morse code.</span></button>'+
   '<button class="nf-card'+(pick==="choose"?' sel':'')+'" data-pick="choose"><b>Let me choose</b><span>Tick just the things you want.</span></button>'+
-  (pick==="choose"?'<div style="margin:0 0 12px">'+FEATS.map(rowHTML).join("")+'</div>':'')+
+  (pick==="choose"?'<div style="margin:0 0 12px">'+featList().map(rowHTML).join("")+'</div>':'')+
   '<h3 style="margin:10px 0 0">Text size</h3>'+tsHTML()+
   '<button class="nf-go" data-go="1">Continue</button></div>';
  o.onclick=function(e){
@@ -176,6 +178,7 @@ var HELP={
  air:["Planes","Shows aircraft flying near you, which some hams use for aircraft scatter on VHF. The list updates by itself. It needs an internet connection."],
  cw:["Morse code decoder","Turns Morse code into text. Tap Start listening, then hold your phone near the radio speaker, or plug in a cable from the radio. The text appears in the box. If it looks wrong, open Advanced settings. Always check a callsign by ear before you log it."],
  tr:["Morse practice","Learn and practice code. In Copy mode you listen and type what you hear. In Send mode you key with your own key and the app listens. The app adds a new letter only when you are ready. Take it a little at a time."],
+ tx:["Send Morse","Plays Morse as a tone into your radio and keys the transmitter through the serial cable. Tap Connect radio first. The radio should answer with its frequency. Try it into a dummy load before going on the air."],
  more:["More","Settings for this app: what features you see, text size, your station information, and useful links. If something looks too crowded, turn off the features you do not use."]
 };
 var hl=document.createElement("div");hl.id="hlp";

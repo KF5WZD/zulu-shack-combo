@@ -12,6 +12,7 @@ Live site: https://kf5wzd.github.io/zulu-shack-combo/
 | `sw.js` | Offline support. Upload it whenever a release says so. |
 | `cw.js` | CW tab: Morse decoder. |
 | `train.js` | Train tab: Morse copy and sending practice. |
+| `tx.js` | Send tab: Morse as an audio tone plus CAT push-to-talk (desktop Chrome/Edge only). |
 | `nav.js` | Grouped tab bar, first-run feature chooser, Features card and text size. |
 | `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` | Install-to-home-screen files. Rarely change. |
 | `fieldtext/` | Msgs tab (text messaging over radio audio): `index.html`, `app.js`, `styles.css`. |

@@ -50,7 +50,7 @@ main{max-width:1200px;margin:0 auto;padding:14px;display:grid;gap:12px}
 #app[data-t=air]{grid-template-columns:minmax(0,1fr);max-width:820px}
 #app[data-t=act]{grid-template-columns:minmax(0,1fr);max-width:820px}
 #app[data-t=park]{grid-template-columns:minmax(0,1fr);max-width:820px}
-#app[data-t=cw],#app[data-t=tr]{grid-template-columns:minmax(0,1fr);max-width:820px}
+#app[data-t=cw],#app[data-t=tr],#app[data-t=tx]{grid-template-columns:minmax(0,1fr);max-width:820px}
 #av_card input,#av_card select{width:100%;min-width:0}
 #av_card .f12{font-size:calc(12px*var(--ts,1));color:var(--dim);margin-bottom:2px}
 #vbar{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:0 2px -4px}
@@ -92,7 +92,7 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 [data-k=set] .grid,[data-k=stn] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}[data-k=set] input,[data-k=set] select,[data-k=stn] input,[data-k=stn] select{width:100%;min-width:0}
 [data-k=bands]{order:1}[data-k=freq]{order:2}[data-k=set]{order:3}[data-k=stn]{order:4}[data-k=links]{order:5}
 </style>
-<script>var APP_VERSION="1.9.1",APP_NOTES="The Practice tab now keeps its speed, pitch and input settings tucked away until you need them.";</script>
+<script>var APP_VERSION="1.10.0",APP_NOTES="New: Send Morse. On a computer with Chrome or Edge you can now send Morse to your radio. Turn it on in More, under Features.";</script>
 </head>
 <body>
 <main id="gate" style="display:none">
@@ -277,6 +277,7 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 
 <div class="card" id="cw_card"></div>
 <div class="card" id="tr_card"></div>
+<div class="card" id="tx_card"></div>
 
 <div class="card" id="pk_card"><div class="row"><span class="lbl">POTA parks near you</span><span class="dim" id="pk_src" style="font-size:calc(12px*var(--ts,1))"></span></div>
  <div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><select id="pk_r"></select><button id="pk_go">Refresh parks</button><button id="pk_fit">Zoom to range</button></div>
@@ -1187,8 +1188,8 @@ function freqRef(){
  return'<div class="card" id="freqref"><div class="lbl">Frequency reference</div><div class="dim" style="font-size:calc(12px*var(--ts,1));margin-top:4px">Tap a heading to open it. Dial frequencies in MHz. Verify against current band plans before transmitting.</div>'
   +sec("Time signals (HF)",time)+sec("Digital modes: FT8, FT4, WSPR",dig)+sec("QRP calling frequencies",qrp)+sec("VHF and UHF calling",vhf)+sec("Emergency and nets",nets)
   +note('Time signal sources: NIST, SWLing Post (May 2026), National Time Service Center (China). <a target="_blank" rel="noopener" href="https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/wwv-and-wwvh-broadcast-outages" style="color:var(--acc)">NIST WWV outage log</a>')+'</div>'}
-var TABS={cw_card:["cw","cw"],tr_card:["tr","tr"],ft_frame:["msg","ft"],pk_card:["park","park"],av_card:["act","act"],ac_list:["air","air"],utc:["main","clock"],wx:["main","wx"],jd_d:["main","tz"],sunloc:["main","sun"],sfi:["prop","solar"],map:["prop","map"],gt_in:["prop","grid"],sp_list:["prop","spots"],bands:["more","bands"],sat_list:["sat","passes"],trk_go:["sat","trk"],s_call:["more","set"],ls_nm:["more","stn"],lg_list:["log","lgmain"],lg_st_b:["log","lgtools"]};
-function showTab(t){if(window.NAV&&NAV.allow&&!NAV.allow(t))t="main";D.tab=t;save();if(t!=="cw"&&window.CW&&CW.stop)CW.stop();if(t!=="tr"&&window.TR&&TR.stop)TR.stop();if(t==="cw"&&window.CW&&CW.enter)CW.enter();if(t==="msg")ftSync();if(t==="park")pkShow();else pkLeave();if(t==="air")acShow();else acLeave();if(t==="act")avShow();$("app").dataset.t=t;glDraw();spMaybe();if(t==="log"&&typeof lgRender==="function")lgRender();document.querySelectorAll("#app .card").forEach(function(c){c.style.display=c.dataset.tab===t?"":"none"});Array.prototype.forEach.call($("tabs").children,function(b){b.classList.toggle("on",b.dataset.t===t)});if(window.NAV&&NAV.sync)NAV.sync(t)}
+var TABS={cw_card:["cw","cw"],tr_card:["tr","tr"],tx_card:["tx","tx"],ft_frame:["msg","ft"],pk_card:["park","park"],av_card:["act","act"],ac_list:["air","air"],utc:["main","clock"],wx:["main","wx"],jd_d:["main","tz"],sunloc:["main","sun"],sfi:["prop","solar"],map:["prop","map"],gt_in:["prop","grid"],sp_list:["prop","spots"],bands:["more","bands"],sat_list:["sat","passes"],trk_go:["sat","trk"],s_call:["more","set"],ls_nm:["more","stn"],lg_list:["log","lgmain"],lg_st_b:["log","lgtools"]};
+function showTab(t){if(window.NAV&&NAV.allow&&!NAV.allow(t))t="main";D.tab=t;save();if(t!=="cw"&&window.CW&&CW.stop)CW.stop();if(t!=="tr"&&window.TR&&TR.stop)TR.stop();if(t!=="tx"&&window.TX&&TX.leave)TX.leave();if(t==="cw"&&window.CW&&CW.enter)CW.enter();if(t==="msg")ftSync();if(t==="park")pkShow();else pkLeave();if(t==="air")acShow();else acLeave();if(t==="act")avShow();$("app").dataset.t=t;glDraw();spMaybe();if(t==="log"&&typeof lgRender==="function")lgRender();document.querySelectorAll("#app .card").forEach(function(c){c.style.display=c.dataset.tab===t?"":"none"});Array.prototype.forEach.call($("tabs").children,function(b){b.classList.toggle("on",b.dataset.t===t)});if(window.NAV&&NAV.sync)NAV.sync(t)}
 Object.keys(TABS).forEach(function(id){var c=$(id).closest(".card");c.dataset.tab=TABS[id][0];if(TABS[id][1])c.dataset.k=TABS[id][1]});document.querySelector(".card.links").dataset.tab="more";document.querySelector(".card.links").dataset.k="links";document.querySelector(".card.links").insertAdjacentHTML("afterend",freqRef());$("freqref").dataset.tab="more";$("freqref").dataset.k="freq";
 $("tabs").onclick=function(e){var t=e.target.dataset.t;if(t)showTab(t)};
 if(D.gt)gtShow(D.gt);else gtDraw();radar();
@@ -1471,9 +1472,10 @@ if(D.signed&&D.call&&D.lat&&D.lon)enterApp();else openGate();
  document.addEventListener("focusin",function(e){if(ok(e.target))e.target.setAttribute("autocapitalize","characters")},true);
  document.addEventListener("input",function(e){var t=e.target;if(!ok(t)||e.isComposing)return;var v=t.value,u=v.toUpperCase();if(v===u)return;var a=t.selectionStart,b=t.selectionEnd;t.value=u;try{t.setSelectionRange(a,b)}catch(x){}},true)})();
 </script>
-<script src="cw.js?v=1.9.1"></script>
-<script src="train.js?v=1.9.1"></script>
-<script src="nav.js?v=1.9.1"></script>
+<script src="cw.js?v=1.10.0"></script>
+<script src="train.js?v=1.10.0"></script>
+<script src="tx.js?v=1.10.0"></script>
+<script src="nav.js?v=1.10.0"></script>
 <script>
 (function(){
  var cur=APP_VERSION,last=0,found=null,g=function(i){return document.getElementById(i)};
