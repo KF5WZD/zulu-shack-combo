@@ -7,7 +7,7 @@
   var D = Z.D, $ = Z.$, save = Z.save, esc = Z.esc;
   var card = $("tx_card"); if (!card) return;
   var SUPPORTED = !!(navigator.serial && window.AudioContext);
-  var T = D.tx = D.tx || {}; var def = { baud: 4800, stop: 2, wpm: 18, hz: 700, vol: 30, lead: 200, out: "" };
+  var T = D.tx = D.tx || {}; var def = { baud: 4800, stop: 2, wpm: 18, hz: 700, vol: 30, lead: 200, out: "", inDev: "", auto: 1, sq: 11 };
   Object.keys(def).forEach(function (k) { if (T[k] == null) T[k] = def[k]; });
   var MAXSEC = 180;
 
@@ -26,12 +26,22 @@
     '<div class="row"><span class="lbl">Send Morse</span><span class="dim" id="tx_st" ' + S + '>Not connected</span></div>' +
     '<div class="dim" ' + S + ' style="margin-top:6px;line-height:1.5">Plays Morse as a tone into your radio and keys the transmitter through the serial cable. Put the radio in a data or USB mode. Try it first into a dummy load. Send only where your licence allows.</div>' +
     '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><button id="tx_con" class="on" style="padding:10px 16px">Connect radio</button><span id="tx_fq" style="font-weight:700"></span></div>' +
+    '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><button id="rx_go">Start listening</button><label ' + S + ' style="display:flex;align-items:center;gap:4px"><input id="rx_auto" type="checkbox">Auto-tune</label><span id="rx_info" class="dim" ' + S + '></span><span id="rx_lamp" style="width:14px;height:14px;border-radius:50%;background:#33404f;display:inline-block;margin-left:auto" title="Lights when a tone is heard"></span></div>' +
+    '<div id="rx_wf" style="position:relative;margin-top:8px;border-radius:10px;overflow:hidden;background:#0a1220;touch-action:none;cursor:crosshair;border:2px solid transparent"><canvas id="rx_cv" width="600" height="130" style="display:block;width:100%;height:130px"></canvas>' +
+    '<div id="rx_band" style="position:absolute;top:0;bottom:0;background:rgba(127,178,229,.18);border-left:1px solid rgba(127,178,229,.5);border-right:1px solid rgba(127,178,229,.5);pointer-events:none"></div>' +
+    '<div id="rx_mk" style="position:absolute;top:0;bottom:0;width:2px;background:#f2c879;pointer-events:none" title="Decoder tone"></div>' +
+    '<div id="rx_tk" style="position:absolute;top:0;bottom:0;width:0;border-left:2px dashed #e06a6a;pointer-events:none;display:none" title="Your sending tone"></div>' +
+    '<div class="dim" style="position:absolute;left:6px;bottom:2px;font-size:calc(11px*var(--ts,1));pointer-events:none">200 Hz</div><div class="dim" style="position:absolute;right:6px;bottom:2px;font-size:calc(11px*var(--ts,1));pointer-events:none">1400 Hz</div></div>' +
+    '<div class="dim" ' + S + ' style="margin-top:3px;text-align:center">Tap the waterfall to lock the decoder onto a tone. The red dashes mark the tone you send.</div>' +
+    '<div id="rx_out" aria-live="polite" style="margin-top:8px;min-height:90px;max-height:200px;overflow-y:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:calc(17px*var(--ts,1));line-height:1.4;white-space:pre-wrap;word-break:break-word"></div>' +
+    '<div class="row" style="margin-top:6px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><span id="rx_calls" class="row" style="gap:8px"></span><button id="rx_clr" style="margin-left:auto">Clear</button></div>' +
     '<details id="tx_adv" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:calc(13px*var(--ts,1))">Radio and audio settings</summary>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_baud">Serial speed</label><select id="tx_baud">' + opts([[4800, "4800"], [9600, "9600"], [19200, "19200"], [38400, "38400"]], T.baud) + '</select>' +
     '<label class="dim" ' + S + ' for="tx_stop">Stop bits</label><select id="tx_stop">' + opts([[2, "2"], [1, "1"]], T.stop) + '</select></div>' +
     '<div class="dim" ' + S + ' style="margin:4px 0">Must match the radio\'s CAT RATE (menu 009). Try 2 stop bits first.</div>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_out">Sound out to</label><select id="tx_out" style="flex:1;min-width:0"><option value="">Default speaker</option></select><button id="tx_names">Show names</button></div>' +
     '<div class="dim" ' + S + ' style="margin:4px 0">Pick the USB audio device that feeds the radio\'s DATA jack. "Show names" asks the browser for permission so the devices are listed by name.</div>' +
+    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="rx_dev">Listen from</label><select id="rx_dev" style="flex:1;min-width:0"><option value="">Default microphone / line in</option></select></div>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_lead">Delay before tone</label><select id="tx_lead">' + opts([[100, "0.1 s"], [200, "0.2 s"], [400, "0.4 s"], [800, "0.8 s"]], T.lead) + '</select></div></details>' +
     '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" ' + S + '>Speed</span><input id="tx_wpm" type="range" min="4" max="60" step="1" style="flex:1;min-width:120px"><span id="tx_wv" class="dim" ' + S + ' style="min-width:64px"></span></div>' +
     '<div class="row" style="margin-top:6px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" ' + S + '>Tone</span><input id="tx_hz" type="number" inputmode="numeric" min="300" max="1200" step="10" style="width:78px"><span class="dim" ' + S + '>Hz</span><span class="dim" ' + S + ' style="margin-left:8px">Level</span><input id="tx_vol" type="range" min="5" max="100" step="1" style="flex:1;min-width:100px"><span id="tx_vv" class="dim" ' + S + ' style="min-width:40px"></span></div>' +
@@ -79,7 +89,7 @@
         return wr("TX0;FA;");
       }).then(function () {
         setTimeout(function () { if (port && !freqTxt) { status("Connected, no answer"); msg("The radio did not answer. Check the serial speed and stop bits in Radio and audio settings, and the radio's CAT RATE."); $("tx_adv").open = true; } }, 1500);
-        $("tx_con").textContent = "Disconnect";
+        $("tx_con").textContent = "Disconnect"; if (!rstream) rxStart();
       });
     }).catch(function (e) { status("Not connected"); if (e && e.name !== "NotFoundError") msg("Could not open the port: " + (e.message || e)); port = null; });
   }
@@ -98,6 +108,9 @@
       var sel = $("tx_out"), outs = l.filter(function (d) { return d.kind === "audiooutput"; });
       sel.innerHTML = '<option value="">Default speaker</option>' + outs.map(function (d, i) { return '<option value="' + esc(d.deviceId) + '">' + esc(d.label || "Output " + (i + 1)) + "</option>"; }).join("");
       sel.value = T.out || "";
+      var rs = $("rx_dev"), ins = l.filter(function (d) { return d.kind === "audioinput"; });
+      rs.innerHTML = '<option value="">Default microphone / line in</option>' + ins.map(function (d, i) { return '<option value="' + esc(d.deviceId) + '">' + esc(d.label || "Input " + (i + 1)) + "</option>"; }).join("");
+      rs.value = T.inDev || ""; if (rs.value !== (T.inDev || "")) rs.value = "";
     }).catch(function () { });
   }
   $("tx_names").onclick = function () {
@@ -108,7 +121,7 @@
   $("tx_baud").onchange = $("tx_stop").onchange = function () { T.baud = +$("tx_baud").value; T.stop = +$("tx_stop").value; save(); };
   $("tx_lead").onchange = function () { T.lead = +this.value; save(); };
   $("tx_wpm").oninput = function () { T.wpm = +this.value; refreshLabels(); save(); };
-  $("tx_hz").onchange = function () { var v = Math.max(300, Math.min(1200, +this.value || 700)); T.hz = v; this.value = v; save(); };
+  $("tx_hz").onchange = function () { var v = Math.max(300, Math.min(1200, +this.value || 700)); T.hz = v; this.value = v; save(); markers(); };
   $("tx_vol").oninput = function () { T.vol = +this.value; refreshLabels(); save(); };
   $("tx_txt").oninput = function () { T.txt = this.value; save(); };
   function add(s) { var t = $("tx_txt"); t.value = (t.value && !/\s$/.test(t.value) ? t.value + " " : t.value) + s; T.txt = t.value; save(); }
@@ -119,6 +132,103 @@
   $("tx_m5").onclick = function () { add("<SK>"); };
   $("tx_clr").onclick = function () { $("tx_txt").value = ""; T.txt = ""; save(); };
   $("tx_ok").onchange = function () { armed = this.checked; };
+
+  /* ---------- listening: waterfall + decoder ---------- */
+  var FMIN = 200, FMAX = 1400, rctx = null, rstream = null, rsrc = null, rana = null, rproc = null, rmute = null, rdec = null, rraf = 0, rfbuf = null, rimg = null, rlast = 0, rcand = 0, rlastc = 0, rtick = 0, rmx = 0, routText = "", rspace = true;
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  var cv = $("rx_cv"), rout = $("rx_out");
+  $("rx_auto").checked = !!T.auto;
+  function markers() {
+    var bw = 120, w = $("rx_wf").clientWidth || 1, x = function (f) { return (f - FMIN) / (FMAX - FMIN) * w; };
+    var f = rdec ? rdec.f : (T.rxHz || T.hz);
+    $("rx_mk").style.left = x(f) - 1 + "px"; $("rx_band").style.left = x(f - bw / 2) + "px"; $("rx_band").style.width = (bw / (FMAX - FMIN) * w) + "px";
+    var tk = $("rx_tk"); tk.style.display = ""; tk.style.left = x(T.hz) + "px";
+  }
+  function rxChar(c, unc) {
+    if (c === " ") { if (rspace) return; rspace = true; routText += " "; rout.appendChild(document.createTextNode(" ")); }
+    else if (c === "\n") { if (routText.slice(-1) === "\n") return; rspace = true; routText += "\n"; rout.appendChild(document.createTextNode("\n")); }
+    else {
+      rspace = false; routText += c; var near = rout.scrollHeight - rout.scrollTop - rout.clientHeight < 40;
+      if (unc) { var sp = document.createElement("span"); sp.textContent = c; sp.style.cssText = c === "_" ? "color:var(--bad)" : "opacity:.55;font-style:italic"; rout.appendChild(sp); } else rout.appendChild(document.createTextNode(c));
+      if (near) rout.scrollTop = rout.scrollHeight;
+    }
+    if (routText.length > 3000) { routText = routText.slice(-2000); while (rout.childNodes.length > 2000) rout.removeChild(rout.firstChild); }
+    rxCalls();
+  }
+  function rxCalls() {
+    var tail = routText.slice(-400), re = /(?:^|\s)((?:[A-Z]{1,2}|[0-9][A-Z])[0-9][A-Z]{1,4})(?=\s|$)/g, m, seen = [], own = String(D.call || "").toUpperCase();
+    while ((m = re.exec(tail))) { if (m[1] !== own && seen.indexOf(m[1]) < 0) seen.push(m[1]); re.lastIndex = m.index + m[0].length - 1; }
+    seen = seen.slice(-4); var key = seen.join(","), box = $("rx_calls"); if (box.dataset.k === key) return; box.dataset.k = key;
+    box.innerHTML = seen.length ? '<span class="dim" ' + S + '>Heard:</span>' + seen.map(function (c) { return '<button data-c="' + esc(c) + '" style="padding:4px 10px">Log ' + esc(c) + "</button>"; }).join("") : "";
+  }
+  $("rx_calls").onclick = function (e) { var c = e.target.dataset && e.target.dataset.c; if (c) Z.log(c); };
+  $("rx_clr").onclick = function () { rout.textContent = ""; routText = ""; rspace = true; $("rx_calls").dataset.k = ""; rxCalls(); };
+  function rxDraw() {
+    if (!rana) return;
+    var W = cv.width, g = cv.getContext("2d"), nb = rana.frequencyBinCount, hz = rctx.sampleRate / rana.fftSize, b0 = Math.floor(FMIN / hz), b1 = Math.ceil(FMAX / hz), i, x;
+    if (!rfbuf || rfbuf.length !== nb) rfbuf = new Float32Array(nb);
+    rana.getFloatFrequencyData(rfbuf);
+    var seg = Array.prototype.slice.call(rfbuf, b0, b1).sort(function (a, b) { return a - b; }), med = seg[seg.length >> 1];
+    if (!rimg) rimg = g.createImageData(W, 1); var px = rimg.data;
+    for (x = 0; x < W; x++) {
+      var f = FMIN + x / (W - 1) * (FMAX - FMIN), bi = f / hz, i0 = Math.floor(bi), fr = bi - i0, db = rfbuf[i0] * (1 - fr) + rfbuf[Math.min(nb - 1, i0 + 1)] * fr;
+      var v = clamp((db - med) / 38, 0, 1), o = x * 4;
+      px[o] = clamp(v * 2.2 * 255 - 120, 0, 255); px[o + 1] = clamp(v * 2 * 255 - 60, 0, 255); px[o + 2] = clamp(40 + v * 200, 0, 255); px[o + 3] = 255;
+    }
+    g.drawImage(cv, 0, 1); g.putImageData(rimg, 0, 0);
+    if (T.auto && rdec) {
+      var lo = Math.floor(300 / hz), hi = Math.ceil(1300 / hz), pb = lo, pv = -1e9;
+      for (i = lo; i <= hi; i++) if (rfbuf[i] > pv) { pv = rfbuf[i]; pb = i; }
+      if (pv - med > 18) {
+        var a = rfbuf[pb - 1], b = rfbuf[pb], c = rfbuf[pb + 1], d = a - 2 * b + c, off = d ? 0.5 * (a - c) / d : 0, cand = (pb + clamp(off, -0.5, 0.5)) * hz;
+        if (Math.abs(cand - rlastc) < 30) rcand++; else rcand = 1; rlastc = cand;
+        if (rcand >= 8 && Math.abs(cand - rdec.f) > 12) { rdec.forget(); rdec.f = T.rxHz = Math.round(clamp(rdec.f + (cand - rdec.f) * 0.5, FMIN, FMAX)); save(); markers(); }
+      } else rcand = 0;
+    }
+  }
+  function rxUi() {
+    if (!rstream) return; var now = performance.now();
+    if (now - rlast > 45) { rlast = now; rxDraw(); }
+    $("rx_lamp").style.background = rdec && rdec.st ? "#7fd4a0" : "#33404f";
+    if (now - rtick > 250) {
+      rtick = now; var s = "Listening";
+      if (rmx > 0.004) rheard = now;
+      if (rmx > 0.99 && rdec && !rdec.sig) s = "Input is clipping"; else if (now - rheard > 5000) s = "No sound heard. Check the input";
+      else if (rdec && rdec.sig) s = "Decoding " + rdec.wpmNow() + " WPM"; else s = "Listening";
+      $("rx_info").textContent = s; rmx = 0;
+    }
+    $("rx_wf").style.borderColor = txOn ? "#e06a6a" : "transparent";
+    rraf = requestAnimationFrame(rxUi);
+  }
+  var rlast0 = 0, rheard = 0;
+  function rxStart() {
+    rxStop(); if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $("rx_info").textContent = "This browser can't use the audio input."; return; }
+    var a = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }; if (T.inDev) a.deviceId = { exact: T.inDev };
+    navigator.mediaDevices.getUserMedia({ audio: a }).then(function (st) {
+      rstream = st; rctx = new window.AudioContext(); if (rctx.state === "suspended") rctx.resume();
+      rana = rctx.createAnalyser(); rana.fftSize = 8192; rana.smoothingTimeConstant = 0.4; rana.minDecibels = -120;
+      rproc = rctx.createScriptProcessor(2048, 1, 1); rmute = rctx.createGain(); rmute.gain.value = 0;
+      rdec = new CW.Dec(rctx.sampleRate, rxChar); rdec.f = T.rxHz || T.hz; rdec.setBw(120); rdec.sq = T.sq || 11; rdec.auto = true;
+      rproc.onaudioprocess = function (e) { var x = e.inputBuffer.getChannelData(0), i, m = 0, v; for (i = 0; i < x.length; i++) { v = x[i] < 0 ? -x[i] : x[i]; if (v > m) m = v; } if (m > rmx) rmx = m; rdec.process(x); };
+      rsrc = rctx.createMediaStreamSource(st); rsrc.connect(rana); rsrc.connect(rproc); rproc.connect(rmute); rmute.connect(rctx.destination);
+      cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); rimg = null; rlast0 = rheard = performance.now(); markers();
+      $("rx_go").textContent = "Stop listening"; rraf = requestAnimationFrame(rxUi); listOut();
+    }).catch(function (e) { var n = e && e.name; $("rx_info").textContent = n === "NotAllowedError" ? "Audio input blocked. Allow it in the browser's site settings." : "Could not open the audio input."; });
+  }
+  function rxStop() {
+    cancelAnimationFrame(rraf); try { if (rproc) rproc.onaudioprocess = null; } catch (e) { }
+    if (rstream) { rstream.getTracks().forEach(function (t) { t.stop(); }); rstream = null; }
+    if (rctx) { var c = rctx; rctx = null; try { c.close(); } catch (e) { } }
+    rana = rproc = rmute = rsrc = rdec = null; $("rx_go").textContent = "Start listening"; $("rx_info").textContent = ""; $("rx_lamp").style.background = "#33404f"; $("rx_wf").style.borderColor = "transparent";
+  }
+  $("rx_go").onclick = function () { if (rstream) rxStop(); else rxStart(); };
+  $("rx_auto").onchange = function () { T.auto = this.checked ? 1 : 0; save(); };
+  $("rx_dev").onchange = function () { T.inDev = this.value; save(); if (rstream) rxStart(); };
+  $("rx_wf").addEventListener("pointerdown", function (e) {
+    if (!rdec) return; var r = this.getBoundingClientRect(), f = Math.round(FMIN + clamp((e.clientX - r.left) / r.width, 0, 1) * (FMAX - FMIN));
+    rdec.forget(); rdec.f = T.rxHz = f; T.auto = 0; $("rx_auto").checked = false; save(); markers();
+  });
+  new ResizeObserver(function () { markers(); }).observe($("rx_wf"));
 
   /* ---------- keying ---------- */
   function events(text, wpm) {
@@ -171,5 +281,5 @@
   document.addEventListener("visibilitychange", function () { if (document.hidden && txOn) abortTx(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && txOn) abortTx(); });
 
-  window.TX = { leave: function () { if (txOn) abortTx(); }, events: events, dbg: function () { return { connected: connected, txOn: txOn, freq: freqTxt }; }, _test: { setPort: function (w) { writer = w; connected = true; armed = true; } } };
+  window.TX = { leave: function () { if (txOn) abortTx(); rxStop(); }, events: events, dbg: function () { return { connected: connected, txOn: txOn, freq: freqTxt }; }, _test: { setPort: function (w) { writer = w; connected = true; armed = true; } } };
 })();
