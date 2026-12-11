@@ -7,9 +7,14 @@
   var D = Z.D, $ = Z.$, save = Z.save, esc = Z.esc;
   var card = $("tx_card"); if (!card) return;
   var SUPPORTED = !!(navigator.serial && window.AudioContext);
-  var T = D.tx = D.tx || {}; var def = { baud: 4800, stop: 2, wpm: 18, hz: 700, vol: 30, lead: 200, out: "", inDev: "", auto: 1, sq: 11, gain: 0, autoMode: 1, sendMode: "C", shift: 1 };
+  var T = D.tx = D.tx || {}; var def = { baud: 4800, stop: 2, wpm: 18, hz: 700, vol: 30, lead: 200, out: "", inDev: "", auto: 1, sq: 11, gain: 0, autoMode: 1, sendMode: "", shift: 1, radio: "ft450d", pitch: 700, step: 100, tap: "", xtal: {} };
   Object.keys(def).forEach(function (k) { if (T[k] == null) T[k] = def[k]; });
   var MAXSEC = 180;
+  var P = window.RADIO_BY_ID ? window.RADIO_BY_ID(T.radio) : null;
+  if (!P) { card.innerHTML = '<div class="dim">The radio list (radios.js) did not load. Update the app and try again.</div>'; window.TX = { leave: function () {} }; return; }
+  function pad(n, w) { return String(Math.max(30000, Math.round(n))).padStart(w, "0"); }
+  function fmt(t, v) { return t.replace("{f8}", pad(v, 8)).replace("{f9}", pad(v, 9)).replace("{m}", v); }
+  function RD() { return P.cmd.readFreq + P.cmd.readMode; }
 
   var port = null, writer = null, reader = null, rbuf = "", freqTxt = "", connected = false;
   var autoIv = 0, ctx = null, nodes = [], txOn = false, endTimer = 0, progTimer = 0, tStart = 0, tLen = 0, armed = false;
@@ -18,14 +23,23 @@
   function opts(list, cur) { return list.map(function (o) { var v = o[0], l = o[1]; return '<option value="' + v + '"' + (String(v) === String(cur) ? " selected" : "") + ">" + l + "</option>"; }).join(""); }
 
   if (!SUPPORTED) {
-    card.innerHTML = '<div class="row"><span class="lbl">Send Morse</span></div><div class="dim" style="margin-top:8px;line-height:1.5">Sending needs a computer with Chrome or Edge. It does not work on phones or in Safari.</div>';
-    window.TX = { leave: function () {} }; return;
+    card.innerHTML = '<div class="row"><span class="lbl">Radio</span></div><div class="dim" style="margin-top:8px;line-height:1.5">Sending needs a computer with Chrome or Edge. It does not work on phones or in Safari.</div>';
+  window.TX = { leave: function () {} }; return;
   }
 
   card.innerHTML =
-    '<div class="row"><span class="lbl">Send Morse</span><span class="dim" id="tx_st" ' + S + '>Not connected</span></div>' +
-    '<div class="dim" ' + S + ' style="margin-top:6px;line-height:1.5">Plays Morse as a tone into your radio and keys the transmitter through the serial cable. Put the radio in a data or USB mode. Try it first into a dummy load. Send only where your licence allows.</div>' +
+    '<div class="row"><span class="lbl">Radio</span><span class="dim" id="tx_st" ' + S + '>Not connected</span></div>' +
+    '<div class="dim" ' + S + ' style="margin-top:6px;line-height:1.5">Tune your radio, watch the waterfall, read Morse, and send Morse. Try sending into a dummy load first, and send only where your licence allows.</div>' +
     '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><button id="tx_con" class="on" style="padding:10px 16px">Connect radio</button><span id="tx_fq" style="font-weight:700"></span><span id="tx_md" class="dim" ' + S + '></span></div>' +
+    '<div id="vfo" style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px"><div class="row"><span class="dim" ' + S + ' style="letter-spacing:1px">VFO</span><span id="vf_tag" class="dim" ' + S + '></span></div>' +
+    '<div id="vf_f" style="font-size:calc(36px*var(--ts,1));font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:1px;margin:2px 0">--.---.---</div>' +
+    '<div class="row" style="gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><button id="vf_dn" style="padding:10px 16px;font-weight:700">-</button><select id="vf_step">' + opts([[10, "10 Hz"], [100, "100 Hz"], [500, "500 Hz"], [1000, "1 kHz"], [10000, "10 kHz"]], T.step) + '</select><button id="vf_up" style="padding:10px 16px;font-weight:700">+</button>' +
+    '<input id="vf_in" type="text" inputmode="decimal" placeholder="kHz" data-nocaps="1" style="width:92px"><button id="vf_go">Go</button></div>' +
+    '<div id="vf_bands" class="row" style="margin-top:8px;gap:6px;justify-content:flex-start;flex-wrap:wrap"></div>' +
+    '<div id="vf_modes" class="row" style="margin-top:8px;gap:6px;justify-content:flex-start;flex-wrap:wrap"></div>' +
+    '<div id="vf_smw" style="display:flex;align-items:center;gap:8px;margin-top:8px"><span class="dim" ' + S + ' style="width:78px">Signal</span><div style="flex:1;height:8px;border-radius:5px;background:var(--bg);overflow:hidden"><div id="vf_sm" style="height:100%;width:0;background:var(--ok)"></div></div></div>' +
+    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="vf_tap">Tap on the waterfall</label><select id="vf_tap">' + opts([["tune", "Tunes the radio"], ["lock", "Locks the decoder"]], T.tap || "tune") + '</select></div>' +
+    '<div id="cap_note" ' + S + ' style="margin-top:8px;line-height:1.45;color:#e3b341"></div></div>' +
     '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><button id="rx_go">Start listening</button><label ' + S + ' style="display:flex;align-items:center;gap:4px"><input id="rx_auto" type="checkbox">Auto-tune</label><span id="rx_info" class="dim" ' + S + '></span><span id="rx_lamp" style="width:14px;height:14px;border-radius:50%;background:#33404f;display:inline-block;margin-left:auto" title="Lights when a tone is heard"></span></div>' +
     '<div id="rx_wf" style="position:relative;margin-top:8px;border-radius:10px;overflow:hidden;background:#0a1220;touch-action:none;cursor:crosshair;border:2px solid transparent"><canvas id="rx_cv" width="600" height="130" style="display:block;width:100%;height:130px"></canvas>' +
     '<div id="rx_band" style="position:absolute;top:0;bottom:0;background:rgba(127,178,229,.18);border-left:1px solid rgba(127,178,229,.5);border-right:1px solid rgba(127,178,229,.5);pointer-events:none"></div>' +
@@ -33,6 +47,7 @@
     '<div id="rx_tk" style="position:absolute;top:0;bottom:0;width:0;border-left:2px dashed #e06a6a;pointer-events:none;display:none" title="Your sending tone"></div>' +
     '<div class="dim" style="position:absolute;left:6px;bottom:2px;font-size:calc(11px*var(--ts,1));pointer-events:none">200 Hz</div><div class="dim" style="position:absolute;right:6px;bottom:2px;font-size:calc(11px*var(--ts,1));pointer-events:none">1400 Hz</div></div>' +
     '<div class="dim" ' + S + ' style="margin-top:3px;text-align:center">Tap the waterfall to lock the decoder onto a tone. The red dashes mark the tone you send.</div>' +
+    '<div id="vf_ro" ' + S + ' style="margin-top:4px;text-align:center;min-height:18px"></div>' +
     '<div id="rx_out" aria-live="polite" style="margin-top:8px;min-height:90px;max-height:200px;overflow-y:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:calc(17px*var(--ts,1));line-height:1.4;white-space:pre-wrap;word-break:break-word"></div>' +
     '<div class="row" style="margin-top:6px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><span id="rx_calls" class="row" style="gap:8px"></span><button id="rx_clr" style="margin-left:auto">Clear</button></div>' +
     '<div id="au" style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px"><div class="dim" ' + S + ' style="letter-spacing:1px">AUDIO</div>' +
@@ -45,14 +60,17 @@
     '<div class="row" style="gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" ' + S + '>Send level</span><input id="tx_vol" type="range" min="1" max="100" step="1" style="flex:1;min-width:120px"><span id="tx_vv" class="dim" ' + S + ' style="min-width:40px"></span></div>' +
     '<div id="mt" style="margin-top:8px"></div>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><button id="tx_auto" title="Raises the tone step by step until the radio shows ALC, then backs off">Auto-set send level</button><button id="tx_tune" title="Sends a steady tone for 3 seconds">Tune 3 s</button></div>' +
-    '<div class="dim" ' + S + ' style="margin-top:6px;line-height:1.45">The FT-450D\'s DATA jack has a fixed, small input level (about 60 mV) and no adjustment, so the level has to be set here and on the computer. Turn the computer\'s volume for the USB audio device well down (try 10 to 25%), then use Send level. Keep the ALC low: it should barely move. Too much level makes a distorted signal. Both buttons transmit, so use a dummy load or a clear frequency.</div></div>' +
+    '<div class="dim" ' + S + ' style="margin-top:6px;line-height:1.45"><span id="au_note"></span> Set the computer\'s volume for the USB audio device once and leave it, then use Send level here. Keep the ALC low: it should barely move. Too much level makes a distorted signal. Both buttons transmit, so use a dummy load or a clear frequency.</div></div>' +
     '<details id="tx_adv" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;font-size:calc(13px*var(--ts,1))">Radio and audio settings</summary>' +
-    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_baud">Serial speed</label><select id="tx_baud">' + opts([[4800, "4800"], [9600, "9600"], [19200, "19200"], [38400, "38400"]], T.baud) + '</select>' +
+    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_radio">Radio model</label><select id="tx_radio" style="flex:1;min-width:0">' + window.RADIOS.map(function (r) { return '<option value="' + r.id + '"' + (r.id === T.radio ? " selected" : "") + ">" + r.name + "</option>"; }).join("") + '</select></div>' +
+    '<div id="tx_rinfo" ' + S + ' style="margin:6px 0;line-height:1.45"></div>' +
+    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_baud">Serial speed</label><select id="tx_baud"></select>' +
     '<label class="dim" ' + S + ' for="tx_stop">Stop bits</label><select id="tx_stop">' + opts([[2, "2"], [1, "1"]], T.stop) + '</select></div>' +
-    '<div class="dim" ' + S + ' style="margin:4px 0">Must match the radio\'s CAT RATE (menu 009). Try 2 stop bits first.</div>' +
-    '<div ' + S + ' style="margin-top:10px;font-weight:600">Radio mode while sending</div>' +
+    '<div class="dim" ' + S + ' style="margin:4px 0">Must match the radio\'s CAT RATE menu.</div>' +
+    '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_pitch">Radio\'s CW pitch</label><input id="tx_pitch" type="number" inputmode="numeric" min="300" max="1200" step="10" style="width:78px"><span class="dim" ' + S + '>Hz</span><span id="tx_xtw" style="display:none;align-items:center;gap:8px"><label class="dim" ' + S + ' for="tx_xt">Crystal</label><input id="tx_xt" type="number" inputmode="numeric" step="1" style="width:110px"><span class="dim" ' + S + '>Hz</span></span></div>' +
+    '<div id="tx_mh" ' + S + ' style="margin-top:10px;font-weight:600">Radio mode while sending</div>' +
     '<label class="nf-row" style="padding:6px 0;border:0"><input id="tx_am" type="checkbox"><span ' + S + '>Switch the radio\'s mode by itself. It changes to the data mode to send, then back to the mode it was in.</span></label>' +
-    '<div class="row" style="gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_sm">Send in</label><select id="tx_sm">' + opts([["C", "Data upper sideband (USER-U)"], ["2", "Upper sideband (USB)"]], T.sendMode) + '</select></div>' +
+    '<div class="row" style="gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_sm">Send in</label><select id="tx_sm"></select></div>' +
     '<label class="nf-row" style="padding:6px 0;border:0"><input id="tx_sh" type="checkbox"><span ' + S + '>Move the dial down by the tone pitch while sending, so the signal lands on the same frequency CW mode would use. It goes back afterwards. Works on VFO A.</span></label>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><label class="dim" ' + S + ' for="tx_lead">Delay before tone</label><select id="tx_lead">' + opts([[100, "0.1 s"], [200, "0.2 s"], [400, "0.4 s"], [800, "0.8 s"]], T.lead) + '</select></div></details>' +
     '<div class="row" style="margin-top:10px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><span class="dim" ' + S + '>Speed</span><input id="tx_wpm" type="range" min="4" max="60" step="1" style="flex:1;min-width:120px"><span id="tx_wv" class="dim" ' + S + ' style="min-width:64px"></span></div>' +
@@ -87,18 +105,22 @@
     })();
   }
   var meters = { alc: null, po: null, swr: null }, peaks = { alc: 0, po: 0, swr: 0 }, pollIv = 0;
-  var MT = [["alc", "ALC", "RM4;"], ["po", "Power", "RM5;"], ["swr", "SWR", "RM6;"]];
-  $("mt").innerHTML = MT.map(function (m) { return '<div style="display:flex;align-items:center;gap:8px;margin-top:4px"><span class="dim" ' + S + ' style="width:78px">' + m[1] + '</span><div style="flex:1;height:8px;border-radius:5px;background:var(--bg);overflow:hidden"><div id="mt_' + m[0] + '" style="height:100%;width:0;background:var(--acc)"></div></div><span id="mp_' + m[0] + '" class="dim" ' + S + ' style="min-width:92px;text-align:right"></span></div>'; }).join("");
+  function meterList() { var m = (P.cmd && P.cmd.meters) || {}; return [["alc", "ALC", m.alc], ["po", "Power", m.po], ["swr", "SWR", m.swr]].filter(function (x) { return x[2]; }); }
+  var MT = meterList();
+  function buildMeters() { $("mt").innerHTML = MT.map(function (m) { return '<div style="display:flex;align-items:center;gap:8px;margin-top:4px"><span class="dim" ' + S + ' style="width:78px">' + m[1] + '</span><div style="flex:1;height:8px;border-radius:5px;background:var(--bg);overflow:hidden"><div id="mt_' + m[0] + '" style="height:100%;width:0;background:var(--acc)"></div></div><span id="mp_' + m[0] + '" class="dim" ' + S + ' style="min-width:92px;text-align:right"></span></div>'; }).join(""); }
+  buildMeters();
   function meterShow() { MT.forEach(function (m) { var k = m[0], v = meters[k]; $("mt_" + k).style.width = (v == null ? 0 : Math.min(100, v / 255 * 100)) + "%"; $("mp_" + k).textContent = peaks[k] ? "peak " + peaks[k] : ""; }); }
   function meterReset() { meters = { alc: null, po: null, swr: null }; peaks = { alc: 0, po: 0, swr: 0 }; meterShow(); }
   function startPoll() { clearInterval(pollIv); pollIv = setInterval(function () { if (!txOn) return; MT.forEach(function (m) { wr(m[2]); }); }, 220); }
   function onCat(m) {
-    var r = m.match(/^RM([456])(\d{3});$/);
-    if (r) { var k = r[1] === "4" ? "alc" : r[1] === "5" ? "po" : "swr", v = parseInt(r[2], 10); meters[k] = v; if (v > peaks[k]) peaks[k] = v; meterShow(); return; }
-    var md = m.match(/^MD0([0-9A-D]);$/);
-    if (md) { modeNow = md[1]; $("tx_md").textContent = " " + (MODES[md[1]] || md[1]); return; }
-    var f = m.match(/FA(\d{7,9});/);
-    if (f) { var hz = parseInt(f[1], 10); freqHz = hz; freqTxt = (hz / 1e6).toFixed(6).replace(/(\d)(\d{3})$/, "$1.$2"); $("tx_fq").textContent = freqTxt + " MHz"; if (connected !== true) { connected = true; status("Connected"); msg("The radio answered. Ready."); } }
+    var r = m.match(new RegExp(P.reply.meter));
+    if (r && P.reply.meterKeys[r[1]]) { var k = P.reply.meterKeys[r[1]], v = parseInt(r[2], 10); meters[k] = v; if (v > peaks[k]) peaks[k] = v; meterShow(); return; }
+    var sm = P.reply.smeter && m.match(new RegExp(P.reply.smeter));
+    if (sm) { $("vf_sm").style.width = Math.min(100, parseInt(sm[1], 10) / 255 * 100) + "%"; return; }
+    var md = m.match(new RegExp(P.reply.mode));
+    if (md) { modeNow = md[1]; $("tx_md").textContent = " " + (P.modes[md[1]] || md[1]); vfoRefresh(); return; }
+    var f = m.match(new RegExp(P.reply.freq));
+    if (f) { var hz = parseInt(f[1], 10); freqHz = hz; vfoRefresh(); freqTxt = (hz / 1e6).toFixed(6).replace(/(\d)(\d{3})$/, "$1.$2"); $("tx_fq").textContent = freqTxt + " MHz"; if (connected !== true) { connected = true; status("Connected"); msg("The radio answered. Ready."); } }
   }
   function lost() { if (connected || port) { connected = false; port = null; writer = null; reader = null; $("tx_fq").textContent = ""; status("Connection lost"); abortTx(); } }
   function connect() {
@@ -107,7 +129,7 @@
       T.baud = +$("tx_baud").value; T.stop = +$("tx_stop").value; save();
       return p.open({ baudRate: T.baud, dataBits: 8, stopBits: T.stop, parity: "none", flowControl: "none" }).then(function () {
         port = p; writer = p.writable.getWriter(); reader = p.readable.getReader(); rbuf = ""; readLoop();
-        return wr("TX0;FA;MD0;");
+        return wr(P.cmd.pttOff + P.cmd.readFreq + P.cmd.readMode);
       }).then(function () {
         setTimeout(function () { if (port && !freqTxt) { status("Connected, no answer"); msg("The radio did not answer. Check the serial speed and stop bits in Radio and audio settings, and the radio's CAT RATE."); $("tx_adv").open = true; } }, 1500);
         $("tx_con").textContent = "Disconnect"; if (!rstream) rxStart();
@@ -121,7 +143,7 @@
       .then(function () { if (r) r.releaseLock(); if (w) { try { w.releaseLock(); } catch (e) { } } return p && p.close(); }).catch(function () { });
   }
   $("tx_con").onclick = function () { if (port) disconnect(); else connect(); };
-  window.addEventListener("pagehide", function () { if (writer && txOn) { try { writer.write(new TextEncoder().encode("TX0;")); } catch (e) { } } });
+  window.addEventListener("pagehide", function () { if (writer && txOn) { try { writer.write(new TextEncoder().encode(P.cmd.pttOff)); } catch (e) { } } });
 
   /* ---------- audio devices ---------- */
   function listOut() {
@@ -164,7 +186,8 @@
     var bw = 120, w = $("rx_wf").clientWidth || 1, x = function (f) { return (f - FMIN) / (FMAX - FMIN) * w; };
     var f = rdec ? rdec.f : (T.rxHz || T.hz);
     $("rx_mk").style.left = x(f) - 1 + "px"; $("rx_band").style.left = x(f - bw / 2) + "px"; $("rx_band").style.width = (bw / (FMAX - FMIN) * w) + "px";
-    var tk = $("rx_tk"); tk.style.display = ""; tk.style.left = x(T.hz) + "px";
+    var tk = $("rx_tk"); tk.style.display = P.caps.send ? "" : "none"; tk.style.left = x(T.hz) + "px";
+    if (isFixed()) readout(f);
   }
   function rxChar(c, unc) {
     if (c === " ") { if (rspace) return; rspace = true; routText += " "; rout.appendChild(document.createTextNode(" ")); }
@@ -262,7 +285,10 @@
   $("rx_auto").onchange = function () { T.auto = this.checked ? 1 : 0; save(); };
   $("rx_dev").onchange = function () { T.inDev = this.value; save(); if (rstream) rxStart(); };
   $("rx_wf").addEventListener("pointerdown", function (e) {
-    if (!rdec) return; var r = this.getBoundingClientRect(), f = Math.round(FMIN + clamp((e.clientX - r.left) / r.width, 0, 1) * (FMAX - FMIN));
+    var r = this.getBoundingClientRect(), f = Math.round(FMIN + clamp((e.clientX - r.left) / r.width, 0, 1) * (FMAX - FMIN));
+    readout(f);
+    if ((T.tap || "tune") === "tune" && canTapTune()) { tuneByTone(f); return; }
+    if (!rdec) return;
     rdec.forget(); rdec.f = T.rxHz = f; T.auto = 0; $("rx_auto").checked = false; save(); markers();
   });
   new ResizeObserver(function () { markers(); }).observe($("rx_wf"));
@@ -282,17 +308,105 @@
     return { ev: ev, len: t, bad: bad };
   }
   function releaseAudio() { nodes.forEach(function (n) { try { n.stop && n.stop(); n.disconnect(); } catch (e) { } }); nodes = []; if (ctx) { var c = ctx; ctx = null; setTimeout(function () { try { c.close(); } catch (e) { } }, 300); } }
+  /* ---------- radio model ---------- */
+  var CHK = { none: "This radio can't be controlled by the computer.", field: "Tested on a real radio.", manual: "Commands come from the maker's manual and are not yet confirmed on a real radio.", guess: "Not checked. These commands are copied from a similar radio, so go carefully." };
+  function showRadio() {
+    var bs = $("tx_baud");
+    if (P.serial) { bs.innerHTML = opts(P.serial.bauds.map(function (b) { return [b, b]; }), T.baud); if (P.serial.bauds.indexOf(+T.baud) < 0) { T.baud = P.serial.baud; bs.value = T.baud; } }
+    else bs.innerHTML = "";
+    var sm = $("tx_sm"); sm.innerHTML = opts(P.dataModes, sendCode()); sm.value = sendCode(); T.sendMode = sm.value;
+    var h = "<b>" + esc(P.name) + "</b>. " + esc(CHK[P.checked] || "");
+    var dot = function (t) { return /[.!?]$/.test(t) ? t : t + "."; };
+    if (P.tested && P.tested.length) h += "<br>Works so far: " + dot(P.tested.map(esc).join("; "));
+    if (P.untested && P.untested.length) h += "<br>Not yet tried: " + dot(P.untested.map(esc).join("; "));
+    if (P.notes && P.notes.length) h += "<br>Set on the radio:<ul style='margin:4px 0 0 18px;padding:0'>" + P.notes.map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("") + "</ul>";
+    $("tx_rinfo").innerHTML = h; applyCaps(); vfoRefresh();
+    var au = $("au_note"); if (au) au.textContent = P.audio || "";
+    $("tx_md").textContent = "";
+  }
+  $("tx_radio").onchange = function () {
+    if (port) disconnect(); T.radio = this.value; var np = window.RADIO_BY_ID(T.radio); if (np.serial) { T.stop = np.serial.stop; T.baud = np.serial.baud; } T.sendMode = ""; T.tap = ""; freqHz = null; modeNow = null; save();
+    P = np; showRadio(); if (P.serial) $("tx_stop").value = T.stop;
+    MT = meterList(); buildMeters(); meterReset();
+    msg(P.caps.cat ? "Radio changed to " + P.name + ". Tap Connect radio." : "Radio changed to " + P.name + ". Tap Start listening.");
+  };
+
+  /* ---------- VFO, bands and what each radio can do ---------- */
+  var BANDS = [["160", 1810000], ["80", 3560000], ["40", 7030000], ["30", 10106000], ["20", 14060000], ["17", 18096000], ["15", 21060000], ["12", 24906000], ["10", 28060000], ["6", 50090000]];
+  var HAM = [[1800000, 2000000], [3500000, 4000000], [5330500, 5406500], [7000000, 7300000], [10100000, 10150000], [14000000, 14350000], [18068000, 18168000], [21000000, 21450000], [24890000, 24990000], [28000000, 29700000], [50000000, 54000000], [144000000, 148000000], [420000000, 450000000]];
+  function inHam(hz) { return HAM.some(function (b) { return hz >= b[0] && hz <= b[1]; }); }
+  function fmtHz(hz) { var m = Math.floor(hz / 1e6), k = Math.floor((hz % 1e6) / 1e3), h = hz % 1000; return m + "." + String(k).padStart(3, "0") + "." + String(h).padStart(3, "0"); }
+  function isFixed() { return !!P.fixed; }
+  function xtal() { return +(T.xtal && T.xtal[P.id]) || (P.fixed && P.fixed.freq) || 0; }
+  function bandOK() {
+    if (!P.caps.cat || freqHz == null || inHam(freqHz)) return true;
+    msg("The radio is at " + fmtHz(freqHz) + " MHz, which is outside the amateur bands. Nothing was sent."); return false;
+  }
+  function busy() { if (txOn || prepActive) { msg("Wait until sending has finished."); return true; } return false; }
+  function setDial(hz) {
+    if (!P.caps.tune || !connected || busy()) return;
+    hz = Math.round(hz); var r = P.range || [30000, 56000000]; if (hz < r[0] || hz > r[1]) { msg("That frequency is outside this radio's range."); return; }
+    freqHz = hz; vfoRefresh(); wr(fmt(P.cmd.setFreq, hz)); setTimeout(function () { wr(RD()); }, 200);
+  }
+  function setModeCode(code) { if (!P.caps.mode || !connected || busy()) return; wr(fmt(P.cmd.setMode, code)); setTimeout(function () { wr(RD()); }, 250); }
+  function vfoRefresh() {
+    var f = isFixed() ? xtal() : freqHz;
+    $("vf_f").textContent = f ? fmtHz(f) : "--.---.---";
+    $("vf_tag").textContent = isFixed() ? "Fixed by crystal" : connected ? "" : "Not connected";
+    [].forEach.call($("vf_modes").children, function (b) { b.classList.toggle("on", b.dataset.m === modeNow); });
+    [].forEach.call($("vf_bands").children, function (b) { var bf = +b.dataset.f; b.classList.toggle("on", freqHz != null && freqHz >= bf - 60000 && freqHz <= bf + 60000); });
+  }
+  function canTapTune() { return P.caps.tune && connected && freqHz != null && modeNow != null && !txOn && !prepActive; }
+  function tuneByTone(f) {
+    var pitch = T.pitch || 700, side = (P.lsbModes || []).indexOf(modeNow) >= 0 ? -1 : 1;
+    setDial(freqHz + (f - pitch) * side);
+    if (rdec) { rdec.forget(); rdec.f = T.rxHz = pitch; markers(); }
+  }
+  function readout(f) {
+    if (!isFixed()) { $("vf_ro").textContent = ""; return; }
+    var x = xtal(); $("vf_ro").textContent = Math.round(f) + " Hz tone = " + fmtHz(x + f) + " or " + fmtHz(x - f) + " MHz";
+  }
+  function buildVfo() {
+    $("vf_bands").innerHTML = BANDS.filter(function (b) { var r = P.range || [0, 1e12]; return b[1] >= r[0] && b[1] <= r[1]; }).map(function (b) { return '<button data-f="' + b[1] + '" style="padding:8px 12px">' + b[0] + " m</button>"; }).join("");
+    $("vf_modes").innerHTML = (P.modeButtons || []).map(function (m) { return '<button data-m="' + m[1] + '" style="padding:8px 14px">' + esc(m[0]) + "</button>"; }).join("");
+  }
+  function off(el, on) { if (!el) return; if ("disabled" in el) el.disabled = on; el.style.opacity = on ? ".4" : ""; if (!("disabled" in el)) el.style.pointerEvents = on ? "none" : ""; }
+  function applyCaps() {
+    var C = P.caps || {};
+    buildVfo();
+    ["vf_dn", "vf_up", "vf_step", "vf_in", "vf_go", "vf_tap"].forEach(function (i) { off($(i), !C.tune); });
+    off($("vf_bands"), !C.tune); off($("vf_modes"), !C.mode); off($("vf_smw"), !C.smeter); off($("mt"), !C.meters);
+    ["tx_go", "tx_tune", "tx_auto", "tx_stop_b", "tx_wpm", "tx_hz", "tx_vol", "tx_txt", "tx_m1", "tx_m2", "tx_m3", "tx_m4", "tx_m5", "tx_clr", "tx_ok", "tx_out"].forEach(function (i) { off($(i), !C.send); });
+    $("tx_con").disabled = !C.cat; $("tx_con").style.opacity = C.cat ? "" : ".4";
+    $("tx_con").textContent = !C.cat ? "No connection needed" : port ? "Disconnect" : "Connect radio";
+    $("vf_sm").style.width = "0";
+    [$("tx_baud").parentNode, $("tx_baud").parentNode.nextSibling, $("tx_mh"), $("tx_am").parentNode, $("tx_sm").parentNode, $("tx_sh").parentNode].forEach(function (el) { if (el && el.style) el.style.display = C.cat ? "" : "none"; });
+    $("tx_xtw").style.display = P.fixed ? "inline-flex" : "none"; if (P.fixed) $("tx_xt").value = xtal();
+    $("vf_tap").value = C.tune ? (T.tap || "tune") : "lock";
+    $("cap_note").innerHTML = (P.capNotes || []).map(function (n) { return esc(n); }).join("<br>");
+    if (!C.send) $("vf_ro").textContent = "";
+    vfoRefresh();
+  }
+  $("vf_dn").onclick = function () { if (freqHz != null) setDial(freqHz - T.step); };
+  $("vf_up").onclick = function () { if (freqHz != null) setDial(freqHz + T.step); };
+  $("vf_step").onchange = function () { T.step = +this.value; save(); };
+  $("vf_tap").onchange = function () { T.tap = this.value; save(); };
+  $("vf_go").onclick = function () { var v = parseFloat(String($("vf_in").value).replace(",", ".")); if (v > 0) { setDial(v * 1000); $("vf_in").value = ""; } };
+  $("vf_in").onkeydown = function (e) { if (e.key === "Enter") $("vf_go").onclick(); };
+  $("vf_bands").onclick = function (e) { var b = e.target.closest("button[data-f]"); if (b) setDial(+b.dataset.f); };
+  $("vf_modes").onclick = function (e) { var b = e.target.closest("button[data-m]"); if (b) setModeCode(b.dataset.m); };
+  $("tx_pitch").value = T.pitch; $("tx_pitch").onchange = function () { T.pitch = Math.max(300, Math.min(1200, +this.value || 700)); this.value = T.pitch; save(); };
+  $("tx_xt").onchange = function () { if (!T.xtal) T.xtal = {}; T.xtal[P.id] = Math.max(1000000, +this.value || (P.fixed && P.fixed.freq)); this.value = T.xtal[P.id]; save(); vfoRefresh(); };
+
   /* ---------- radio mode switching (MD / FA) ---------- */
-  var MODES = { "1": "LSB", "2": "USB", "3": "CW", "4": "FM", "5": "AM", "6": "DATA-L", "7": "CW-R", "8": "USER-L", "9": "DATA-U", "B": "FM-N", "C": "USER-U" };
   var prepTok = 0, prepActive = false, modeNow = null, freqHz = null, modeDirty = false, freqDirty = false, prevMode = null, origFreq = 0;
-  function pad8(n) { return String(Math.max(30000, Math.round(n))).padStart(8, "0"); }
-  function sendCode() { return T.sendMode === "2" ? "2" : "C"; }
+  function sendCode() { return P.dataModes.some(function (d) { return d[0] === T.sendMode; }) ? T.sendMode : P.dataDefault; }
   function lockUI(on) { $("tx_go").disabled = $("tx_tune").disabled = $("tx_auto").disabled = on; }
   function prepare(cb) {
     if (!T.autoMode) { cb(); return; }
     var tok = ++prepTok, step = 0, tries = 0, target = null; prepActive = true; lockUI(true);
     status("Switching mode"); msg("Switching the radio to its data mode...");
-    modeNow = null; freqHz = null; wr("FA;MD0;");
+    modeNow = null; freqHz = null; wr(RD());
     function fail(m) { prepTok++; prepActive = false; releaseAudio(); restoreRadio(); lockUI(false); status(connected ? "Connected" : "Not connected"); msg(m); }
     (function loop() {
       setTimeout(function () {
@@ -301,41 +415,43 @@
         if (step === 0) {
           if (modeNow != null && freqHz != null) {
             prevMode = modeNow; origFreq = freqHz; var sc = sendCode();
-            if (modeNow !== sc) { wr("MD0" + sc + ";"); modeDirty = true; }
-            if (T.shift) { target = origFreq - T.hz; wr("FA" + pad8(target) + ";"); freqDirty = true; }
-            step = 1; tries = 0; modeNow = null; freqHz = null; wr("FA;MD0;"); loop(); return;
+            if (!inHam(origFreq)) { fail("The radio is at " + fmtHz(origFreq) + " MHz, which is outside the amateur bands. Nothing was sent."); return; }
+            if (modeNow !== sc) { wr(fmt(P.cmd.setMode, sc)); modeDirty = true; }
+            if (T.shift) { target = origFreq - T.hz; wr(fmt(P.cmd.setFreq, target)); freqDirty = true; }
+            step = 1; tries = 0; modeNow = null; freqHz = null; wr(RD()); loop(); return;
           }
           if (tries > 8) { fail("The radio did not answer, so the mode was not changed. Nothing was sent."); return; }
-          if (tries % 3 === 0) wr("FA;MD0;");
+          if (tries % 3 === 0) wr(RD());
           loop(); return;
         }
         var okm = modeNow === sendCode(), okf = !T.shift || (freqHz != null && Math.abs(freqHz - target) < 2);
         if (okm && okf) { setTimeout(function () { if (tok !== prepTok) return; prepActive = false; cb(); }, 200); return; }
         if (tries > 10) { fail("The radio did not confirm the mode change. Nothing was sent. Check that the radio is set up for the data mode."); return; }
-        wr("FA;MD0;"); loop();
+        wr(RD()); loop();
       }, 200);
     })();
   }
   function restoreRadio() {
     if (!(modeDirty || freqDirty)) return;
-    var pm = prevMode || "3", of = origFreq, md = modeDirty, fd = freqDirty; modeDirty = freqDirty = false;
+    var pm = prevMode || P.modeCw, of = origFreq, md = modeDirty, fd = freqDirty; modeDirty = freqDirty = false;
     setTimeout(function () {
-      if (md) wr("MD0" + pm + ";");
-      if (fd) setTimeout(function () { wr("FA" + pad8(of) + ";"); }, 150);
-      setTimeout(function () { wr("FA;MD0;"); }, 800);
+      if (md) wr(fmt(P.cmd.setMode, pm));
+      if (fd) setTimeout(function () { wr(fmt(P.cmd.setFreq, of)); }, 150);
+      setTimeout(function () { wr(RD()); }, 800);
     }, 250);
   }
-  setInterval(function () { if (port && connected && !txOn && !prepActive) wr("FA;MD0;"); }, 1500);
+  setInterval(function () { if (port && connected && !txOn && !prepActive) wr(RD()); }, 1500);
+  setInterval(function () { if (port && connected && !txOn && !prepActive && P.cmd && P.cmd.smeter) wr(P.cmd.smeter); }, 400);
   $("tx_am").checked = !!T.autoMode; $("tx_sh").checked = !!T.shift;
   $("tx_am").onchange = function () { T.autoMode = this.checked ? 1 : 0; save(); };
   $("tx_sh").onchange = function () { T.shift = this.checked ? 1 : 0; save(); };
   $("tx_sm").onchange = function () { T.sendMode = this.value; save(); };
 
-  function pttOff() { txOn = false; return wr("TX0;"); }
+  function pttOff() { txOn = false; return wr(P.cmd.pttOff); }
   function endTx(note) {
     clearTimeout(endTimer); clearInterval(progTimer); clearInterval(pollIv); clearInterval(autoIv); releaseAudio();
     prepTok++; prepActive = false;
-    if (txOn) { pttOff(); setTimeout(function () { wr("TX0;"); }, 150); }
+    if (txOn) { pttOff(); setTimeout(function () { wr(P.cmd.pttOff); }, 150); }
     restoreRadio();
     $("tx_pr").style.width = "0"; $("tx_go").disabled = $("tx_tune").disabled = $("tx_auto").disabled = false; status(connected ? "Connected" : "Not connected"); if (note) msg(note);
   }
@@ -348,6 +464,7 @@
     if (!connected) { msg("Connect the radio first."); return; }
     if (!armed) { msg("Tick the box to confirm you are ready to transmit."); return; }
     if (len > MAXSEC) { msg("That message is too long (limit " + MAXSEC + " seconds)."); return; }
+    if (!bandOK()) return;
     ctx = makeCtx(); if (!ctx) return;
     prepare(function () {
     if (!ctx) return; if (ctx.state === "suspended") ctx.resume();
@@ -359,7 +476,7 @@
     osc.start();
     $("tx_go").disabled = $("tx_tune").disabled = $("tx_auto").disabled = true;
     txOn = true; status("TRANSMITTING"); msg(label);
-    meterReset(); wr("TX1;"); startPoll();
+    meterReset(); wr(P.cmd.pttOn); startPoll();
     tLen = lead + 0.05 + len + 0.3; tStart = performance.now();
     progTimer = setInterval(function () { $("tx_pr").style.width = Math.min(100, (performance.now() - tStart) / 10 / tLen) + "%"; }, 100);
     endTimer = setTimeout(function () { endTx("Done."); }, tLen * 1000 + 100);
@@ -373,6 +490,7 @@
   $("tx_auto").onclick = function () {
     if (!connected) { msg("Connect the radio first."); return; }
     if (!armed) { msg("Tick the box to confirm you are ready to transmit."); return; }
+    if (!bandOK()) return;
     ctx = makeCtx(); if (!ctx) return;
     prepare(function () {
     if (!ctx) return; if (ctx.state === "suspended") ctx.resume();
@@ -380,7 +498,7 @@
     var osc = ctx.createOscillator(); osc.type = "sine"; osc.frequency.value = T.hz; osc.connect(g); osc.start(); nodes.push(osc);
     var set = function (p) { g.gain.setTargetAtTime(Math.pow(p / 100, 2) * 0.9, ctx.currentTime, 0.015); };
     $("tx_go").disabled = $("tx_tune").disabled = $("tx_auto").disabled = true;
-    meterReset(); txOn = true; status("TRANSMITTING"); msg("Finding the send level..."); wr("TX1;"); startPoll();
+    meterReset(); txOn = true; status("TRANSMITTING"); msg("Finding the send level..."); wr(P.cmd.pttOn); startPoll();
     var lv = [1, 2, 3, 4, 5, 7, 10, 14, 20, 28, 40, 56, 80];
     var i = -1, base = null, left = 0;
     endTimer = setTimeout(function () { endTx("Stopped."); }, 14000);
@@ -399,9 +517,10 @@
   };
   function setVol(v) { T.vol = v; $("tx_vol").value = v; refreshLabels(); save(); }
   $("tx_tune").onclick = function () { begin([[0, 3]], 3, "Tuning tone for 3 seconds"); };
-  $("tx_stop_b").onclick = function () { abortTx(); wr("TX0;"); msg("Stopped."); };
+  $("tx_stop_b").onclick = function () { abortTx(); wr(P.cmd.pttOff); msg("Stopped."); };
   document.addEventListener("visibilitychange", function () { if (document.hidden && txOn) abortTx(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && txOn) abortTx(); });
 
+  showRadio();
   window.TX = { leave: function () { if (txOn) abortTx(); rxStop(); }, events: events, dbg: function () { return { connected: connected, txOn: txOn, freq: freqTxt }; }, _test: { setPort: function (w) { writer = w; connected = true; armed = true; } } };
 })();

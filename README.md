@@ -12,14 +12,15 @@ Live site: https://kf5wzd.github.io/zulu-shack-combo/
 | `sw.js` | Offline support. Upload it whenever a release says so. |
 | `cw.js` | CW tab: Morse decoder. |
 | `train.js` | Train tab: Morse copy and sending practice. |
-| `tx.js` | Send tab: Morse as an audio tone plus CAT push-to-talk (desktop Chrome/Edge only). |
+| `radios.js` | The list of radio models (commands, serial speeds, modes, setup notes). Add a radio by copying an entry. |
+| `tx.js` | Radio tab: VFO and waterfall, CAT control, and Morse sending as an audio tone plus CAT push-to-talk (desktop Chrome/Edge only). |
 | `nav.js` | Grouped tab bar, first-run feature chooser, Features card and text size. |
 | `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` | Install-to-home-screen files. Rarely change. |
 | `fieldtext/` | Msgs tab (text messaging over radio audio): `index.html`, `app.js`, `styles.css`. |
 | `README.md` | This file. |
 
 ## Tabs
-Shown as groups: Home, Spots, Log (Logbook, Activate, Parks), Sky (Satellites, Planes), Code (Decoder, Practice), More. New users choose Simple or Everything on first sign-in; this can be changed in More > Features. Each screen has a short help note (first visit) and a ? Help button. Messages is greyed out until it is ready (developer preview: add `?msgs=on` to the web address).
+Shown as groups: Home, Spots, Log (Logbook, Activate, Parks), Sky (Satellites, Planes), Code (Decoder, Practice, Radio), More. New users choose Simple or Everything on first sign-in; this can be changed in More > Features. Each screen has a short help note (first visit) and a ? Help button. Messages is greyed out until it is ready (developer preview: add `?msgs=on` to the web address).
 
 ## Updating
 1. Each release lists which files changed. Upload only those, replacing the old ones.
