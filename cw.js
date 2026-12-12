@@ -368,11 +368,13 @@
     cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
     rafT = requestAnimationFrame(ui);
   }
+  function radioIn() { return (D.tx && D.tx.inDev) || ""; }
+  function inId() { return C.dev || radioIn(); }
   function fillDevices() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
     navigator.mediaDevices.enumerateDevices().then(function (l) {
       var sel = $("cw_dev"), cur = C.dev || "", ins = l.filter(function (d) { return d.kind === "audioinput"; });
-      sel.innerHTML = '<option value="">Default microphone / line in</option>' + ins.map(function (d, i) { return '<option value="' + esc(d.deviceId) + '">' + esc(d.label || "Input " + (i + 1)) + '</option>'; }).join("");
+      sel.innerHTML = '<option value="">' + (radioIn() ? "Same input as the Radio tab" : "Default microphone / line in") + '</option>' + ins.map(function (d, i) { return '<option value="' + esc(d.deviceId) + '">' + esc(d.label || "Input " + (i + 1)) + '</option>'; }).join("");
       sel.value = cur; if (sel.value !== cur) sel.value = "";
     }).catch(function () {});
   }
@@ -381,7 +383,7 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) { status("This browser can't use the microphone here. Open the app over https."); return; }
     status("Asking for the microphone...");
     var a = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 };
-    if (C.dev) a.deviceId = { exact: C.dev };
+    var want = inId(); if (want) a.deviceId = { exact: want };
     navigator.mediaDevices.getUserMedia({ audio: a }).then(function (s) {
       stream = s; build();
       if (ctx.state === "suspended") ctx.resume();
@@ -391,7 +393,7 @@
       var n = e && e.name;
       status(n === "NotAllowedError" || n === "SecurityError" ? "Microphone blocked. Allow it in your browser's site settings, then try again." :
         n === "NotFoundError" || n === "OverconstrainedError" ? "That input was not found. Choose another." : "Could not open the audio input.");
-      if (n === "OverconstrainedError") { C.dev = ""; save(); $("cw_dev").value = ""; }
+      if (n === "OverconstrainedError") { if (C.dev) C.dev = ""; else if (D.tx) D.tx.inDev = ""; save(); $("cw_dev").value = ""; fillDevices(); status("The saved input was not found (unplugged, or moved to another USB port). Choose your USB sound card in Input."); }
     });
   }
   function stop() {
@@ -419,6 +421,8 @@
     testSrc.start(); begin(); status("Self-test: playing a sample signal into the decoder");
   }
 
+  fillDevices();
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange", fillDevices);
   $("cw_go").onclick = function () { running ? stop() : start(); };
   $("cw_test").onclick = selfTest;
   $("cw_dev").onchange = function () { C.dev = this.value; save(); if (running && stream) start(); };
@@ -435,5 +439,5 @@
   });
   applySettings();
 
-  window.CW = { MORSE: MORSE, REV: REV, enter: function () { if (C.as && !running) start(); }, feed: function (s) { s.split("").forEach(function (c) { onChar(c, false); }); }, stop: stop, start: start, selfTest: selfTest, Dec: Dec, gen: gen, text: function () { return outText; }, dbg: function () { return dec && { f: dec.f, pk: dec.pk, fl: dec.fl, env: dec.env, snr: dec.snr, sig: dec.sig, st: dec.st, nf: dec.nf, dit: dec.dit, sq: dec.sq, sr: dec.sr, pm: lastPM, ring: dec.ring.slice(-12).map(Math.round), thr: dec.thr, wthr: dec.wthr, auto: dec.auto, wpm: dec.wpm, bw: 1 / dec.a, state: ctx && ctx.state }; } };
+  window.CW = { MORSE: MORSE, REV: REV, enter: function () { fillDevices(); if (C.as && !running) start(); }, feed: function (s) { s.split("").forEach(function (c) { onChar(c, false); }); }, stop: stop, start: start, selfTest: selfTest, Dec: Dec, gen: gen, text: function () { return outText; }, dbg: function () { return dec && { f: dec.f, pk: dec.pk, fl: dec.fl, env: dec.env, snr: dec.snr, sig: dec.sig, st: dec.st, nf: dec.nf, dit: dec.dit, sq: dec.sq, sr: dec.sr, pm: lastPM, ring: dec.ring.slice(-12).map(Math.round), thr: dec.thr, wthr: dec.wthr, auto: dec.auto, wpm: dec.wpm, bw: 1 / dec.a, state: ctx && ctx.state }; } };
 })();

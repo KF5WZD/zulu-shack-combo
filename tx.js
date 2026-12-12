@@ -154,13 +154,18 @@
       var rs = $("rx_dev"), ins = l.filter(function (d) { return d.kind === "audioinput"; });
       rs.innerHTML = '<option value="">Default microphone / line in</option>' + ins.map(function (d, i) { return '<option value="' + esc(d.deviceId) + '">' + esc(d.label || "Input " + (i + 1)) + "</option>"; }).join("");
       rs.value = T.inDev || ""; if (rs.value !== (T.inDev || "")) rs.value = "";
-      outLine();
+      var named = l.some(function (d) { return d.deviceId; });
+      outGone = !!(named && T.out && !outs.some(function (d) { return d.deviceId === T.out; }));
+      inGone = !!(named && T.inDev && !ins.some(function (d) { return d.deviceId === T.inDev; }));
+      outLine(); if (!rstream) inLine();
     }).catch(function () { });
   }
   $("tx_names").onclick = function () {
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) { s.getTracks().forEach(function (t) { t.stop(); }); listOut(); msg("Devices listed."); }).catch(function () { msg("Permission was refused, so only generic names are shown."); listOut(); });
   };
+  var outGone = false, inGone = false;
   listOut();
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange", function () { listOut(); });
   $("tx_out").onchange = function () { T.out = this.value; save(); outLine(); };
   $("tx_baud").onchange = $("tx_stop").onchange = function () { T.baud = +$("tx_baud").value; T.stop = +$("tx_stop").value; save(); };
   $("tx_lead").onchange = function () { T.lead = +this.value; save(); };
@@ -259,7 +264,11 @@
       rsrc = rctx.createMediaStreamSource(st); rsrc.connect(rgain); rproc.connect(rmute); rmute.connect(rctx.destination);
       cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); rimg = null; rlast0 = rheard = performance.now(); markers();
       $("rx_go").textContent = "Stop listening"; inLine(st.getAudioTracks()[0] && st.getAudioTracks()[0].label); rraf = requestAnimationFrame(rxUi); listOut();
-    }).catch(function (e) { var n = e && e.name; $("rx_info").textContent = n === "NotAllowedError" ? "Audio input blocked. Allow it in the browser's site settings." : "Could not open the audio input."; });
+    }).catch(function (e) {
+      var n = e && e.name;
+      if ((n === "OverconstrainedError" || n === "NotFoundError") && T.inDev) { T.inDev = ""; save(); $("rx_dev").value = ""; inGone = false; $("rx_info").textContent = "The saved input was not found (unplugged, or moved to another USB port). Choose your USB sound card again in Listen from."; listOut(); return; }
+      $("rx_info").textContent = n === "NotAllowedError" ? "Audio input blocked. Allow it in the browser's site settings." : "Could not open the audio input.";
+    });
   }
   function rxStop() {
     cancelAnimationFrame(rraf); try { if (rproc) rproc.onaudioprocess = null; } catch (e) { }
@@ -270,13 +279,14 @@
   $("rx_go").onclick = function () { if (rstream) rxStop(); else rxStart(); };
   function inLine(label) {
     var el = $("au_in");
-    if (!label) { el.innerHTML = '<span class="dim">Not listening. Tap Start listening to see which input is in use.</span>'; return; }
+    if (!label) { el.innerHTML = inGone ? '<span style="color:var(--bad)">The input chosen earlier is not plugged in now. Plug in the USB sound card, or choose it again in Listen from.</span>' : '<span class="dim">Not listening. Tap Start listening to see which input is in use.</span>'; return; }
     var usb = /usb/i.test(label);
     el.innerHTML = 'Listening to: <b>' + esc(label) + '</b> ' + (usb ? '<span style="color:var(--ok)">(USB audio device)</span>' : '<br><span style="color:#e3b341">This does not look like a USB audio device. If your radio is on a USB sound card, choose it in Listen from.</span>');
   }
   function outLine() {
     var sel = $("tx_out"), el = $("au_out"), t = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "";
-    if (!T.out) el.innerHTML = 'Sending to: <b>your computer\'s default speaker</b><br><span style="color:#e3b341">Choose the radio\'s USB audio device above, or the tone will not reach the radio.</span>';
+    if (T.out && outGone) el.innerHTML = '<span style="color:var(--bad)">The output chosen earlier is not plugged in now, so nothing will be sent. Plug in the USB sound card, or choose it again in Sound out to.</span>';
+    else if (!T.out) el.innerHTML = 'Sending to: <b>your computer\'s default speaker</b><br><span style="color:#e3b341">Choose the radio\'s USB audio device above, or the tone will not reach the radio.</span>';
     else el.innerHTML = 'Sending to: <b>' + esc(t) + '</b> ' + (/usb/i.test(t) ? '<span style="color:var(--ok)">(USB audio device)</span>' : "");
   }
   inLine();
@@ -457,8 +467,16 @@
   }
   function abortTx() { if (txOn || ctx || prepActive) endTx("Stopped."); }
   function makeCtx() {
-    var AC = window.AudioContext, o = {}; if (T.out) o.sinkId = T.out;
-    try { return new AC(o); } catch (e) { if (T.out) { msg("Could not use the chosen output device. Choose it again in Sound out to. Nothing was sent."); return null; } return new AC(); }
+    var AC = window.AudioContext, o = {}, c;
+    if (T.out) {
+      if (!("sinkId" in AC.prototype)) { msg("This browser can't send sound to a chosen device, so the tone would play from your speakers. Update Chrome or Edge. Nothing was sent."); return null; }
+      if (outGone) { msg("The USB sound card chosen in Sound out to is not plugged in. Nothing was sent."); return null; }
+      o.sinkId = T.out;
+    }
+    try { c = new AC(o); } catch (e) { if (T.out) { msg("Could not use the chosen output device. Choose it again in Sound out to. Nothing was sent."); return null; } return new AC(); }
+    if (T.out && c.sinkId !== T.out) { try { c.close(); } catch (e) { } msg("The browser did not switch to the chosen output device. Choose it again in Sound out to. Nothing was sent."); return null; }
+    c.onerror = function () { if (ctx === c) endTx("The sound card stopped working while sending, so transmit was stopped. Check the USB cable."); };
+    return c;
   }
   function begin(evs, len, label) {
     if (!connected) { msg("Connect the radio first."); return; }

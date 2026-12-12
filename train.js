@@ -423,6 +423,8 @@
     $("tr_sr").innerHTML = html; status("Checked");
     TR.last = { r: r, text: words.join("") };
   }
+  fillDevices();
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange", fillDevices);
   $("tr_go").onclick = function () { running ? stopSend() : startSend(); };
   $("tr_sc").onclick = function () { if (!running && !decArr.length) { status("Start listening, then send something."); return; } if (!decArr.length) { $("tr_sr").innerHTML = '<div class="dim">Nothing heard yet.</div>'; return; } checked = false; finish(); };
   $("tr_sn").onclick = function () { newTarget(); };
