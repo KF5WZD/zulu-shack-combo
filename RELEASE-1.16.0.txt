@@ -1,0 +1,35 @@
+Zulu Shack Combo - version 1.16.0
+==================================
+
+What's new
+----------
+1. AM broadcast reference (More tab, next to Frequency reference)
+   - About 50 big AM (medium wave) stations from the US, Canada, Mexico and Cuba.
+   - Each shows frequency (kHz), city, distance and direction from your station.
+   - A colored dot gives a rough day/night reception guess:
+     green = likely now, yellow = marginal, red = unlikely.
+   - Sort by nearest, best path now, or frequency. Filter by country, or show
+     only stations likely heard now.
+   - Tap a station to point Beam heading at it.
+   - Add your own stations under "Add your own station".
+   - Call letters change over time; confirm by station ID at the top of the hour.
+
+2. Minimize / expand boxes on every tab
+   - Every box has a small arrow button in its header. Tap it to shrink the box
+     to its title; tap again to open it.
+   - The app remembers which boxes you minimized.
+   - More > Settings has an "Expand all boxes" button to open everything again.
+
+Files changed in this release
+-----------------------------
+- index.html   (the only changed file)
+
+All other files are the same as 1.15.1. They are included so this zip is a
+complete copy of the app.
+
+How to install
+--------------
+Upload index.html to the GitHub repo (kf5wzd/zulu-shack-combo), replacing the
+old one. Then open the app and tap "Update now" when the banner appears.
+To restore everything from scratch, upload every file and the fieldtext folder
+in this zip to the repo root.
