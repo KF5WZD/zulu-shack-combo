@@ -50,7 +50,7 @@ main{max-width:1200px;margin:0 auto;padding:14px;display:grid;gap:12px}
 #app[data-t=air]{grid-template-columns:minmax(0,1fr);max-width:820px}
 #app[data-t=act]{grid-template-columns:minmax(0,1fr);max-width:820px}
 #app[data-t=park]{grid-template-columns:minmax(0,1fr);max-width:820px}
-#app[data-t=cw],#app[data-t=tr],#app[data-t=tx]{grid-template-columns:minmax(0,1fr);max-width:820px}
+#app[data-t=cw],#app[data-t=tr],#app[data-t=tx]{grid-template-columns:minmax(0,1fr);max-width:820px}#app[data-t=dt]{grid-template-columns:minmax(0,1fr);max-width:1040px}
 #av_card input,#av_card select{width:100%;min-width:0}
 #av_card .f12{font-size:calc(12px*var(--ts,1));color:var(--dim);margin-bottom:2px}
 #vbar{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:0 2px -4px}
@@ -92,7 +92,7 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 [data-k=set] .grid,[data-k=stn] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}[data-k=set] input,[data-k=set] select,[data-k=stn] input,[data-k=stn] select{width:100%;min-width:0}
 [data-k=bands]{order:1}[data-k=freq]{order:2}[data-k=am]{order:2}[data-k=set]{order:3}[data-k=stn]{order:4}[data-k=links]{order:5}
 </style>
-<script>var APP_VERSION="1.16.0",APP_NOTES="AM broadcast reference list under More, with distance, direction and a rough day/night reception guess for each station. Every box on every tab now has a minimize button so you can tuck away what you do not use; More > Settings has Expand all boxes.";</script>
+<script>var APP_VERSION="1.17.0",APP_NOTES="New Data tab under Code: send and receive PSK31, PSK63 and PSK125 (BPSK and QPSK) and RTTY at 45, 50 and 75 baud, with a waterfall, click-to-tune, macros and one-tap logging. It works with stations running FLDIGI. Turn it on in More > Features if you do not see it.";</script>
 </head>
 <body>
 <main id="gate" style="display:none">
@@ -278,6 +278,7 @@ ul{margin:8px 0 0;padding:0;list-style:none;font:14px ui-monospace,Menlo,Consola
 <div class="card" id="cw_card"></div>
 <div class="card" id="tr_card"></div>
 <div class="card" id="tx_card"></div>
+<div class="card" id="dt_card"></div>
 
 <div class="card" id="pk_card"><div class="row"><span class="lbl">POTA parks near you</span><span class="dim" id="pk_src" style="font-size:calc(12px*var(--ts,1))"></span></div>
  <div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap"><select id="pk_r"></select><button id="pk_go">Refresh parks</button><button id="pk_fit">Zoom to range</button></div>
@@ -1188,8 +1189,8 @@ function freqRef(){
  return'<div class="card" id="freqref"><div class="lbl">Frequency reference</div><div class="dim" style="font-size:calc(12px*var(--ts,1));margin-top:4px">Tap a heading to open it. Dial frequencies in MHz. Verify against current band plans before transmitting.</div>'
   +sec("Time signals (HF)",time)+sec("Digital modes: FT8, FT4, WSPR",dig)+sec("QRP calling frequencies",qrp)+sec("VHF and UHF calling",vhf)+sec("Emergency and nets",nets)
   +note('Time signal sources: NIST, SWLing Post (May 2026), National Time Service Center (China). <a target="_blank" rel="noopener" href="https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/wwv-and-wwvh-broadcast-outages" style="color:var(--acc)">NIST WWV outage log</a>')+'</div>'}
-var TABS={cw_card:["cw","cw"],tr_card:["tr","tr"],tx_card:["tx","tx"],ft_frame:["msg","ft"],pk_card:["park","park"],av_card:["act","act"],ac_list:["air","air"],utc:["main","clock"],wx:["main","wx"],jd_d:["main","tz"],sunloc:["main","sun"],sfi:["prop","solar"],map:["prop","map"],gt_in:["prop","grid"],sp_list:["prop","spots"],bands:["more","bands"],sat_list:["sat","passes"],trk_go:["sat","trk"],s_call:["more","set"],ls_nm:["more","stn"],lg_list:["log","lgmain"],lg_st_b:["log","lgtools"]};
-function showTab(t){if(window.NAV&&NAV.allow&&!NAV.allow(t))t="main";D.tab=t;save();if(t!=="cw"&&window.CW&&CW.stop)CW.stop();if(t!=="tr"&&window.TR&&TR.stop)TR.stop();if(t!=="tx"&&window.TX&&TX.leave)TX.leave();if(t==="cw"&&window.CW&&CW.enter)CW.enter();if(t==="msg")ftSync();if(t==="park")pkShow();else pkLeave();if(t==="air")acShow();else acLeave();if(t==="act")avShow();$("app").dataset.t=t;glDraw();spMaybe();if(t==="log"&&typeof lgRender==="function")lgRender();document.querySelectorAll("#app .card").forEach(function(c){c.style.display=c.dataset.tab===t?"":"none"});Array.prototype.forEach.call($("tabs").children,function(b){b.classList.toggle("on",b.dataset.t===t)});if(window.NAV&&NAV.sync)NAV.sync(t)}
+var TABS={cw_card:["cw","cw"],tr_card:["tr","tr"],tx_card:["tx","tx"],dt_card:["dt","dt"],ft_frame:["msg","ft"],pk_card:["park","park"],av_card:["act","act"],ac_list:["air","air"],utc:["main","clock"],wx:["main","wx"],jd_d:["main","tz"],sunloc:["main","sun"],sfi:["prop","solar"],map:["prop","map"],gt_in:["prop","grid"],sp_list:["prop","spots"],bands:["more","bands"],sat_list:["sat","passes"],trk_go:["sat","trk"],s_call:["more","set"],ls_nm:["more","stn"],lg_list:["log","lgmain"],lg_st_b:["log","lgtools"]};
+function showTab(t){if(window.NAV&&NAV.allow&&!NAV.allow(t))t="main";D.tab=t;save();if(t!=="cw"&&window.CW&&CW.stop)CW.stop();if(t!=="tr"&&window.TR&&TR.stop)TR.stop();if(t!=="tx"&&window.TX&&TX.leave)TX.leave();if(t!=="dt"&&window.DT&&DT.leave)DT.leave();if(t==="dt"&&window.DT&&DT.enter)DT.enter();if(t==="cw"&&window.CW&&CW.enter)CW.enter();if(t==="msg")ftSync();if(t==="park")pkShow();else pkLeave();if(t==="air")acShow();else acLeave();if(t==="act")avShow();$("app").dataset.t=t;glDraw();spMaybe();if(t==="log"&&typeof lgRender==="function")lgRender();document.querySelectorAll("#app .card").forEach(function(c){c.style.display=c.dataset.tab===t?"":"none"});Array.prototype.forEach.call($("tabs").children,function(b){b.classList.toggle("on",b.dataset.t===t)});if(window.NAV&&NAV.sync)NAV.sync(t)}
 Object.keys(TABS).forEach(function(id){var c=$(id).closest(".card");c.dataset.tab=TABS[id][0];if(TABS[id][1])c.dataset.k=TABS[id][1]});document.querySelector(".card.links").dataset.tab="more";document.querySelector(".card.links").dataset.k="links";document.querySelector(".card.links").insertAdjacentHTML("afterend",freqRef());$("freqref").dataset.tab="more";$("freqref").dataset.k="freq";
 var AMS=[[540,"CBK","Watrous, SK",51.68,-105.47,"CA"],[640,"KFI","Los Angeles, CA",33.88,-118.01,"US"],[650,"WSM","Nashville, TN",35.99,-86.79,"US"],[660,"WFAN","New York, NY",40.86,-73.78,"US"],[670,"WSCR","Chicago, IL",41.93,-87.99,"US"],[670,"Radio Rebelde","Havana, Cuba",23.0,-82.5,"MX"],[700,"WLW","Cincinnati, OH",39.35,-84.33,"US"],[710,"WOR","New York, NY",40.79,-74.10,"US"],[720,"WGN","Chicago, IL",42.01,-88.03,"US"],[750,"WSB","Atlanta, GA",33.84,-84.25,"US"],[760,"WJR","Detroit, MI",42.17,-83.22,"US"],[770,"WABC","New York, NY",40.88,-74.07,"US"],[780,"WBBM","Chicago, IL",42.05,-87.98,"US"],[800,"CKLW","Windsor, ON",42.06,-83.0,"CA"],[810,"WGY","Schenectady, NY",42.79,-73.93,"US"],[820,"WBAP","Fort Worth, TX",32.61,-97.17,"US"],[830,"WCCO","Minneapolis, MN",45.18,-93.35,"US"],[840,"WHAS","Louisville, KY",38.26,-85.43,"US"],[850,"KOA","Denver, CO",39.5,-104.77,"US"],[860,"CJBC","Toronto, ON",43.5,-79.6,"CA"],[870,"WWL","New Orleans, LA",29.84,-90.12,"US"],[890,"WLS","Chicago, IL",41.56,-87.85,"US"],[900,"XEW","Mexico City",19.35,-99.07,"MX"],[990,"CBW","Winnipeg, MB",49.83,-97.5,"CA"],[1000,"KOMO","Seattle, WA",47.46,-122.43,"US"],[1010,"WINS","New York, NY",40.8,-74.1,"US"],[1010,"CFRB","Toronto, ON",43.5,-79.6,"CA"],[1020,"KDKA","Pittsburgh, PA",40.56,-79.95,"US"],[1030,"WBZ","Boston, MA",42.28,-70.88,"US"],[1040,"WHO","Des Moines, IA",41.65,-93.35,"US"],[1060,"KYW","Philadelphia, PA",40.1,-75.4,"US"],[1070,"KNX","Los Angeles, CA",33.86,-118.35,"US"],[1080,"KRLD","Dallas, TX",32.88,-96.97,"US"],[1090,"KAAY","Little Rock, AR",34.6,-92.2,"US"],[1100,"WTAM","Cleveland, OH",41.28,-81.62,"US"],[1110,"WBT","Charlotte, NC",35.13,-80.89,"US"],[1110,"KFAB","Omaha, NE",41.04,-96.13,"US"],[1120,"KMOX","St. Louis, MO",38.72,-90.05,"US"],[1130,"KWKH","Shreveport, LA",32.7,-93.9,"US"],[1140,"WRVA","Richmond, VA",37.43,-77.31,"US"],[1160,"KSL","Salt Lake City, UT",40.78,-112.1,"US"],[1170,"WWVA","Wheeling, WV",40.1,-80.7,"US"],[1180,"WHAM","Rochester, NY",43.1,-77.8,"US"],[1190,"KEX","Portland, OR",45.42,-122.57,"US"],[1200,"WOAI","San Antonio, TX",29.5,-98.5,"US"],[1210,"WPHT","Philadelphia, PA",39.96,-74.93,"US"],[1510,"WLAC","Nashville, TN",36.27,-86.77,"US"],[1520,"WWKB","Buffalo, NY",42.77,-78.84,"US"],[1520,"KOMA","Oklahoma City, OK",35.33,-97.5,"US"],[1530,"KFBK","Sacramento, CA",38.85,-121.48,"US"],[1540,"KXEL","Waterloo, IA",42.6,-92.4,"US"],[1570,"XERF","Ciudad Acuña, Coah.",29.3,-100.95,"MX"]],AMV=[];
 function sunEl(la,lo,t){var s=sun(t),d=new Date(t),um=d.getUTCHours()*60+d.getUTCMinutes()+d.getUTCSeconds()/60,sl=(((720-um-s.eot)/4+540)%360+360)%360-180,R=Math.PI/180;return Math.asin(Math.sin(la*R)*Math.sin(s.dec)+Math.cos(la*R)*Math.cos(s.dec)*Math.cos((lo-sl)*R))/R}
@@ -1249,7 +1250,7 @@ showTab("main");trkDraw(null,null,false);
   if(!C[c._czk]){try{sunmap();gtDraw();glDraw();hf()}catch(x){}}});
  $("cz_all").onclick=function(){C={};D.cz=C;save();all();try{sunmap();gtDraw()}catch(x){}};
  all()})();
-window.ZS={showTab:showTab,D:D,save:save,$:$,esc:esc,log:function(call){lgOpen({call:call,mode:"CW",f:0});var f=$("lg_f");if(f&&(f.value==="0"||f.value==="NaN"))f.value=""}};
+window.ZS={showTab:showTab,D:D,save:save,$:$,esc:esc,log:function(call,mode,fHz){lgOpen({call:call,mode:mode||"CW",f:fHz||0});var f=$("lg_f");if(f&&(f.value==="0"||f.value==="NaN"))f.value=""}};
 function bscore(b,el){var sf=SOL.sfi==null?100:SOL.sfi,kp=SOL.kp==null?1:SOL.kp,f=Math.max(0,Math.min(1,(el+6)/12)),adj=b.m[2]*Math.max(-1.5,Math.min(1.5,(sf-100)/50)),nt=b.m[1]+adj*.4,dy=b.m[0]+adj,s=nt+(dy-nt)*f-(kp>=5?1:kp>=4?.5:0);return Math.max(0,Math.min(1,(s+.3)/2.6))}
 var RS=[[0,10,12,16],[.14,230,40,40],[.3,255,140,30],[.45,255,225,50],[.6,40,210,80],[.75,50,120,255],[.88,85,55,215],[1,176,90,255]];
 function ramp(v){for(var i=1;i<RS.length;i++)if(v<=RS[i][0]){var a=RS[i-1],b=RS[i],f=(v-a[0])/(b[0]-a[0]);return"rgb("+Math.round(a[1]+(b[1]-a[1])*f)+","+Math.round(a[2]+(b[2]-a[2])*f)+","+Math.round(a[3]+(b[3]-a[3])*f)+")"}return"rgb(176,90,255)"}
@@ -1530,8 +1531,10 @@ if(D.signed&&D.call&&D.lat&&D.lon)enterApp();else openGate();
 <script src="cw.js?v=1.15.1"></script>
 <script src="train.js?v=1.15.1"></script>
 <script src="radios.js?v=1.15.1"></script>
-<script src="tx.js?v=1.15.1"></script>
-<script src="nav.js?v=1.15.1"></script>
+<script src="tx.js?v=1.17.0"></script>
+<script src="modem.js?v=1.17.0"></script>
+<script src="data.js?v=1.17.0"></script>
+<script src="nav.js?v=1.17.0"></script>
 <script>
 (function(){
  var cur=APP_VERSION,last=0,found=null,g=function(i){return document.getElementById(i)};

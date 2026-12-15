@@ -83,8 +83,8 @@
     '<div style="height:8px;border-radius:5px;background:var(--bg);margin-top:10px;overflow:hidden"><div id="tx_pr" style="height:100%;width:0;background:var(--acc)"></div></div>' +
     '<div id="tx_msg" class="dim" ' + S + ' style="margin-top:6px;min-height:20px"></div>';
 
-  function status(s) { $("tx_st").textContent = s; }
-  function msg(s) { $("tx_msg").textContent = s || ""; }
+  function status(s) { $("tx_st").textContent = s; if (window.TX && TX.onStatus) TX.onStatus(s); }
+  function msg(s) { $("tx_msg").textContent = s || ""; if (window.TX && TX.onMsg) TX.onMsg(s || ""); }
   function refreshLabels() { $("tx_wv").textContent = T.wpm + " WPM"; $("tx_vv").textContent = T.vol + "%"; }
   $("tx_wpm").value = T.wpm; $("tx_hz").value = T.hz; $("tx_vol").value = T.vol; refreshLabels();
   $("tx_txt").value = T.txt || "";
@@ -123,7 +123,7 @@
     if (f) { var hz = parseInt(f[1], 10); freqHz = hz; vfoRefresh(); freqTxt = (hz / 1e6).toFixed(6).replace(/(\d)(\d{3})$/, "$1.$2"); $("tx_fq").textContent = freqTxt + " MHz"; if (connected !== true) { connected = true; status("Connected"); msg("The radio answered. Ready."); } }
   }
   function lost() { if (connected || port) { connected = false; port = null; writer = null; reader = null; $("tx_fq").textContent = ""; status("Connection lost"); abortTx(); } }
-  function connect() {
+  function connect(noRx) {
     msg(""); status("Connecting...");
     return navigator.serial.requestPort().then(function (p) {
       T.baud = +$("tx_baud").value; T.stop = +$("tx_stop").value; save();
@@ -132,7 +132,7 @@
         return wr(P.cmd.pttOff + P.cmd.readFreq + P.cmd.readMode);
       }).then(function () {
         setTimeout(function () { if (port && !freqTxt) { status("Connected, no answer"); msg("The radio did not answer. Check the serial speed and stop bits in Radio and audio settings, and the radio's CAT RATE."); $("tx_adv").open = true; } }, 1500);
-        $("tx_con").textContent = "Disconnect"; if (!rstream) rxStart();
+        $("tx_con").textContent = "Disconnect"; if (!rstream && noRx !== true) rxStart();
       });
     }).catch(function (e) { status("Not connected"); if (e && e.name !== "NotFoundError") msg("Could not open the port: " + (e.message || e)); port = null; });
   }
@@ -143,6 +143,7 @@
       .then(function () { if (r) r.releaseLock(); if (w) { try { w.releaseLock(); } catch (e) { } } return p && p.close(); }).catch(function () { });
   }
   $("tx_con").onclick = function () { if (port) disconnect(); else connect(); };
+  var noShift = false, dataHook = null; // set while the Data tab is sending
   window.addEventListener("pagehide", function () { if (writer && txOn) { try { writer.write(new TextEncoder().encode(P.cmd.pttOff)); } catch (e) { } } });
 
   /* ---------- audio devices ---------- */
@@ -427,14 +428,14 @@
             prevMode = modeNow; origFreq = freqHz; var sc = sendCode();
             if (!inHam(origFreq)) { fail("The radio is at " + fmtHz(origFreq) + " MHz, which is outside the amateur bands. Nothing was sent."); return; }
             if (modeNow !== sc) { wr(fmt(P.cmd.setMode, sc)); modeDirty = true; }
-            if (T.shift) { target = origFreq - T.hz; wr(fmt(P.cmd.setFreq, target)); freqDirty = true; }
+            if (T.shift && !noShift) { target = origFreq - T.hz; wr(fmt(P.cmd.setFreq, target)); freqDirty = true; }
             step = 1; tries = 0; modeNow = null; freqHz = null; wr(RD()); loop(); return;
           }
           if (tries > 8) { fail("The radio did not answer, so the mode was not changed. Nothing was sent."); return; }
           if (tries % 3 === 0) wr(RD());
           loop(); return;
         }
-        var okm = modeNow === sendCode(), okf = !T.shift || (freqHz != null && Math.abs(freqHz - target) < 2);
+        var okm = modeNow === sendCode(), okf = !T.shift || noShift || (freqHz != null && Math.abs(freqHz - target) < 2);
         if (okm && okf) { setTimeout(function () { if (tok !== prepTok) return; prepActive = false; cb(); }, 200); return; }
         if (tries > 10) { fail("The radio did not confirm the mode change. Nothing was sent. Check that the radio is set up for the data mode."); return; }
         wr(RD()); loop();
@@ -462,7 +463,8 @@
     clearTimeout(endTimer); clearInterval(progTimer); clearInterval(pollIv); clearInterval(autoIv); releaseAudio();
     prepTok++; prepActive = false;
     if (txOn) { pttOff(); setTimeout(function () { wr(P.cmd.pttOff); }, 150); }
-    restoreRadio();
+    restoreRadio(); noShift = false;
+    if (dataHook) { var dh = dataHook; dataHook = null; try { dh(note || ""); } catch (e) { } }
     $("tx_pr").style.width = "0"; $("tx_go").disabled = $("tx_tune").disabled = $("tx_auto").disabled = false; status(connected ? "Connected" : "Not connected"); if (note) msg(note);
   }
   function abortTx() { if (txOn || ctx || prepActive) endTx("Stopped."); }
@@ -479,6 +481,7 @@
     return c;
   }
   function begin(evs, len, label) {
+    noShift = false;
     if (!connected) { msg("Connect the radio first."); return; }
     if (!armed) { msg("Tick the box to confirm you are ready to transmit."); return; }
     if (len > MAXSEC) { msg("That message is too long (limit " + MAXSEC + " seconds)."); return; }
@@ -539,6 +542,38 @@
   document.addEventListener("visibilitychange", function () { if (document.hidden && txOn) abortTx(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && txOn) abortTx(); });
 
+  /* ---------- sending data-mode audio for the Data tab ----------
+     gen(sampleRate) returns the audio (Float32Array, peak 1). o: {vol 0-100, vox, prog(frac), done(note)} */
+  function dataSend(gen, label, o) {
+    o = o || {};
+    if (txOn || prepActive) { msg("Wait until sending has finished."); return false; }
+    var vox = !connected && !!o.vox;
+    if (!connected && !vox) { msg("Connect the radio first, or tick Use VOX."); return false; }
+    if (connected && !bandOK()) return false;
+    ctx = makeCtx(); if (!ctx) return false;
+    noShift = true; dataHook = o.done || null;
+    var go = function () {
+      if (!ctx) return; if (ctx.state === "suspended") ctx.resume();
+      var sr = ctx.sampleRate, data = gen(sr);
+      if (!data || !data.length) { endTx("Nothing to send."); return; }
+      if (data.length / sr > 900) { endTx("That message is too long (limit 15 minutes). Nothing was sent."); return; }
+      var buf = ctx.createBuffer(1, data.length, sr); buf.copyToChannel(data, 0);
+      var g = ctx.createGain(); g.gain.value = Math.pow((o.vol == null ? T.vol : o.vol) / 100, 2) * 0.9; g.connect(ctx.destination); nodes.push(g);
+      var src = ctx.createBufferSource(); src.buffer = buf; src.connect(g); nodes.push(src);
+      var lead = (connected ? T.lead : 50) / 1000;
+      lockUI(true); txOn = true; status("TRANSMITTING"); msg(label);
+      if (connected) { meterReset(); wr(P.cmd.pttOn); startPoll(); }
+      src.start(ctx.currentTime + lead + 0.05);
+      tLen = lead + 0.05 + data.length / sr + 0.15; tStart = performance.now();
+      progTimer = setInterval(function () { var f = Math.min(1, (performance.now() - tStart) / 1000 / tLen); $("tx_pr").style.width = f * 100 + "%"; if (o.prog) o.prog(f); }, 100);
+      endTimer = setTimeout(function () { endTx("Done."); }, tLen * 1000 + 100);
+    };
+    if (connected) prepare(go); else go();
+    return true;
+  }
+
   showRadio();
-  window.TX = { leave: function () { if (txOn) abortTx(); rxStop(); }, events: events, dbg: function () { return { connected: connected, txOn: txOn, freq: freqTxt }; }, _test: { setPort: function (w) { writer = w; connected = true; armed = true; } } };
+  window.TX = { leave: function () { if (txOn) abortTx(); rxStop(); },
+    connect: function () { return connect(true); }, disconnect: disconnect, dataSend: dataSend, stop: function () { abortTx(); wr(P.cmd.pttOff); },
+    state: function () { return { connected: connected, port: !!port, txOn: txOn, busy: txOn || prepActive, freqHz: freqHz, freq: freqTxt, mode: modeNow ? (P.modes[modeNow] || modeNow) : "", radio: P.name, inDev: T.inDev || "", out: T.out || "" }; }, events: events, dbg: function () { return { connected: connected, txOn: txOn, freq: freqTxt }; }, _test: { setPort: function (w) { writer = w; connected = true; armed = true; } } };
 })();

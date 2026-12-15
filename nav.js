@@ -13,14 +13,15 @@ var FEATS=[
  {id:"air",name:"Aircraft",desc:"Planes overhead, for aircraft scatter."},
  {id:"morse",name:"Morse code",desc:"Decode code from your radio, and practice sending and copying."},
  {id:"tx",name:"Radio control (advanced)",desc:"Tune your radio from the computer, watch a waterfall, and send Morse. Needs Chrome or Edge on a computer. Pixie-style radios can use the waterfall only.",needs:"serial"},
+ {id:"data",name:"Data modes",desc:"Send and receive PSK31, PSK63, PSK125 and RTTY through your radio, like FLDIGI. Needs Chrome or Edge on a computer.",needs:"audio"},
  {id:"msgs",name:"Messages",desc:"Text messages sent by sound between radios.",soon:true}
 ];
-var TABF={prop:"spots",log:"log",act:"pota",park:"pota",sat:"sat",air:"air",cw:"morse",tr:"morse",tx:"tx",msg:"msgs"};
+var TABF={prop:"spots",log:"log",act:"pota",park:"pota",sat:"sat",air:"air",cw:"morse",tr:"morse",tx:"tx",dt:"data",msg:"msgs"};
 var PRESET={
- simple:{spots:1,log:1,pota:0,sat:0,air:0,morse:0,tx:0,msgs:0},
- all:{spots:1,log:1,pota:1,sat:1,air:1,morse:1,tx:0,msgs:0}
+ simple:{spots:1,log:1,pota:0,sat:0,air:0,morse:0,tx:0,data:0,msgs:0},
+ all:{spots:1,log:1,pota:1,sat:1,air:1,morse:1,tx:0,data:0,msgs:0}
 };
-var SUBN={log:"Logbook",act:"Activate",park:"Parks",sat:"Satellites",air:"Planes",cw:"Decoder",tr:"Practice",tx:"Radio",msg:"Messages"};
+var SUBN={log:"Logbook",act:"Activate",park:"Parks",sat:"Satellites",air:"Planes",cw:"Decoder",tr:"Practice",tx:"Radio",dt:"Data",msg:"Messages"};
 var ICON={
  home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
  pin:'<path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12z"/><circle cx="12" cy="9" r="2.500"/>',
@@ -35,11 +36,11 @@ var GROUPS=[
  {g:"spots",label:"Spots",icon:"pin",tabs:["prop"]},
  {g:"log",label:"Log",icon:"book",tabs:["log","act","park"]},
  {g:"sky",label:"Sky",icon:"sky",tabs:["sat","air"]},
- {g:"code",label:"Code",icon:"code",tabs:["cw","tr","tx"]},
+ {g:"code",label:"Code",icon:"code",tabs:["cw","tr","tx","dt"]},
  {g:"msgs",label:"Messages",icon:"msg",tabs:["msg"]},
  {g:"more",label:"More",icon:"dots",tabs:["more"]}
 ];
-function featList(){return FEATS.filter(function(f){return f.needs!=="serial"||!!navigator.serial})}
+function featList(){return FEATS.filter(function(f){return (f.needs!=="serial"||!!navigator.serial)&&(f.needs!=="audio"||!!window.AudioContext)})}
 var NAV=window.NAV={entered:entered,allow:allow,sync:sync,open:openChooser,vis:vis};
 
 /* dev override: ?msgs=on / ?msgs=off */
@@ -49,6 +50,7 @@ try{var q=location.search.match(/[?&]msgs=(on|off)/);if(q){D.devMsgs=q[1]==="on"
 function feat(id){
  if(!D.feat)return true;                       /* not chosen yet: show all */
  if(id==="msgs")return !!D.devMsgs;
+ if(id==="data"&&D.feat.data==null)return !!D.feat.tx;   /* older setups: follow Radio control */
  return !!D.feat[id]}
 function vis(t){var f=TABF[t];return f?feat(f):true}
 function allow(t){return vis(t)}
@@ -122,7 +124,7 @@ function ensureCard(){
  c=document.createElement("div");c.className="card";c.id="feat_card";c.dataset.tab="more";c.dataset.k="feat";c.style.display="none";
  $("app").appendChild(c);return c}
 function rowHTML(f,idp){
- var on=f.soon?false:!!(D.feat&&D.feat[f.id]);
+ var on=f.soon?false:!!(D.feat&&feat(f.id));
  return '<label class="nf-row'+(f.soon?' soon':'')+'"><input type="checkbox" data-f="'+f.id+'"'+(on?' checked':'')+(f.soon?' disabled':'')+'><span><b>'+f.name+(f.soon?' (coming later)':'')+'</b><small>'+f.desc+(f.soon?' This feature is not ready yet.':'')+'</small></span></label>'}
 function tsHTML(){return '<div class="nf-ts">'+TSN.map(function(n,i){return '<button data-ts="'+i+'" class="'+((D.ts||0)===i?"on":"")+'">'+n+'</button>'}).join("")+'</div>'}
 function renderCard(){
@@ -179,6 +181,7 @@ var HELP={
  cw:["Morse code decoder","Turns Morse code into text. Tap Start listening, then hold your phone near the radio speaker, or plug in a cable from the radio. The text appears in the box. If it looks wrong, open Advanced settings. Always check a callsign by ear before you log it."],
  tr:["Morse practice","Learn and practice code. In Copy mode you listen and type what you hear. In Send mode you key with your own key and the app listens. The app adds a new letter only when you are ready. Take it a little at a time."],
  tx:["Radio","Pick your radio model under Radio and audio settings. Tap Connect radio, and the VFO shows its frequency. Use the buttons or tap a signal on the waterfall to tune. You can also send Morse here. Try sending into a dummy load first. Radios with no serial port, such as a Pixie, use the waterfall and decoder only."],
+ dt:["Data modes","Keyboard-to-keyboard data like FLDIGI: PSK31, PSK63, PSK125 and RTTY. Pick a mode, tap Start listening, then tap a signal on the waterfall to tune to it. Tap a callsign in the received text to fill in their call. Send with the radio connected (or VOX). Try a dummy load first, and send only where your licence allows."],
  more:["More","Settings for this app: what features you see, text size, your station information, and useful links. If something looks too crowded, turn off the features you do not use."]
 };
 var hl=document.createElement("div");hl.id="hlp";

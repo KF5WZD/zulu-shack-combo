@@ -1,0 +1,34 @@
+Zulu Shack Combo 1.17.0
+
+WHAT'S NEW
+- New Data tab (Code > Data): keyboard-to-keyboard data modes, like FLDIGI.
+  * PSK31, PSK63, PSK125 (BPSK) and QPSK31, QPSK63, QPSK125
+  * RTTY at 45.45, 50 and 75 baud (170 Hz shift, sent as AFSK on USB, Reverse option)
+  * Waterfall: tap a signal to tune (it snaps to the signal's centre), Find signal button, AFC, squelch, signal meter
+  * Received text with tap-a-callsign to fill in Their call
+  * Macros: CQ, Answer, Reply, Back to you, 73 (uses your call, name, QTH or grid)
+  * Send through the radio connection from the Radio tab (CAT push-to-talk, switches to the radio's data mode), or with VOX
+  * Log contact opens the logbook with the call, mode (PSK31, RTTY...) and frequency filled in
+- Tested against FLDIGI 4.2.03 in both directions for every mode: FLDIGI decodes what we send, and we decode what FLDIGI sends.
+- The Data tab is on in More > Features for anyone who already has Radio control turned on.
+
+FILES CHANGED
+- index.html (changed)
+- tx.js (changed: lets the Data tab use the radio connection)
+- nav.js (changed: Data tab and feature switch)
+- sw.js (changed: offline cache version and new files)
+- README.md (changed)
+- modem.js (NEW)
+- data.js (NEW)
+- RELEASE-1.17.0.txt (NEW)
+
+HOW TO INSTALL
+1. On github.com open kf5wzd/zulu-shack-combo, then Add file > Upload files.
+2. Drag in modem.js, data.js, tx.js, nav.js, sw.js, README.md and RELEASE-1.17.0.txt. Commit.
+3. Then upload index.html on its own, last. Commit.
+4. Open the app. When the update banner appears, tap Update now.
+
+ON THE AIR
+- Set the radio to USB or its DATA-U mode. Keep the audio level low enough that ALC barely moves.
+- Common PSK31 spots: 3.580, 7.070, 14.070, 21.070, 28.120 MHz. RTTY: around 14.080-14.090 MHz.
+- Try a dummy load first, and send only where your licence allows.
