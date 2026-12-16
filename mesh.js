@@ -20,10 +20,13 @@
     M.me = M.me || {}; M.proto = M.proto || "auto"; M.to = M.to || "ch:0"; M.spot = M.spot || {}; M.unread = M.unread || 0; }
   load();
   var svT = 0;
-  function persist() { if (svT) return; svT = setTimeout(function () { svT = 0;
+  function persist() { if (svT) return; svT = setTimeout(flush, 400); }
+  function flush() { clearTimeout(svT); svT = 0;
     if (M.msgs.length > 300) M.msgs = M.msgs.slice(-300);
     var ks = Object.keys(M.nodes); if (ks.length > 400) { ks.sort(function (a, b) { return (M.nodes[a].last || 0) - (M.nodes[b].last || 0); }); ks.slice(0, ks.length - 400).forEach(function (k) { delete M.nodes[k]; }); }
-    try { localStorage.setItem(K, JSON.stringify(M)); } catch (e) {} }, 400); }
+    try { localStorage.setItem(K, JSON.stringify(M)); } catch (e) {} }
+  window.addEventListener("pagehide", function () { if (svT) flush(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden && svT) flush(); });
 
   /* ---------------- small helpers ---------------- */
   function now() { return Math.floor(Date.now() / 1000); }
@@ -311,10 +314,12 @@
 
   cN.innerHTML =
     '<div class="row"><span class="lbl">Mesh stations</span><span class="dim" id="mh_nc" style="' + S13 + '"></span></div>' +
-    '<div style="position:relative;margin-top:8px;border-radius:8px;overflow:hidden;background:#172233">' +
-      '<canvas id="mh_map" width="1000" height="560" style="display:block;width:100%;height:auto;aspect-ratio:1000/560;touch-action:manipulation;cursor:pointer"></canvas>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px"><span class="dim" style="' + S12 + '">Map:</span><select id="mh_lb" aria-label="Map style" style="padding:3px 4px;' + S13 + ';min-width:0"><option value="">Simple</option><option value="street">Street</option><option value="sat">Satellite</option></select>' +
+      '<label style="display:flex;flex-direction:row;gap:4px;align-items:center;' + S13 + '"><input type="checkbox" id="mh_ll">Borders &amp; names</label></div>' +
+    '<div style="position:relative;margin-top:6px;border-radius:8px;overflow:hidden;background:#172233">' +
+      '<canvas id="mh_map" width="1000" height="560" aria-label="Map of mesh stations. Scroll or pinch to zoom, drag to move." style="display:block;width:100%;height:auto;aspect-ratio:1000/560;touch-action:none;cursor:grab"></canvas>' +
       '<div style="position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:4px"><button id="mh_zi" aria-label="Zoom in" style="padding:2px 9px">+</button><button id="mh_zo" aria-label="Zoom out" style="padding:2px 9px">−</button><button id="mh_zf" aria-label="Fit all" style="padding:2px 6px;' + S12 + '">Fit</button></div>' +
-      '<div style="position:absolute;left:6px;bottom:3px;color:#cfd8e6;text-shadow:0 0 3px #000;font-size:calc(10px*var(--ts,1))">© OpenStreetMap contributors</div></div>' +
+      '<div id="mh_at" style="position:absolute;left:6px;right:60px;bottom:3px;color:#cfd8e6;text-shadow:0 0 3px #000;font-size:calc(10px*var(--ts,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div></div>' +
     '<div class="row" style="margin-top:8px;gap:8px;justify-content:flex-start;flex-wrap:wrap;align-items:center"><select id="mh_sort" aria-label="Sort stations"><option value="last">Newest first</option><option value="dist">Closest first</option><option value="name">By name</option></select>' +
       '<input id="mh_q" placeholder="Search" autocomplete="off" data-nocaps style="flex:1;min-width:120px"><button id="mh_nclr" style="padding:6px 11px;' + S12 + '">Forget all</button></div>' +
     '<div id="mh_nl" style="margin-top:8px;display:grid;gap:6px;max-height:420px;overflow-y:auto"></div>';
@@ -438,26 +443,65 @@
     spotPrev(); drawMap();
   }
 
-  /* ---------------- map (OpenStreetMap tiles, works offline as a plain plot) ---------------- */
-  var MV = null, TC = {}, TN = 0, MANUAL = false, LASTN = -1;
+  /* ---------------- map: Simple (state borders), Street, Satellite, plus Borders & names ----------------
+     Same layers as the Spots map. Zoom with the mouse wheel, a pinch, a double-click or double-tap, or the buttons. */
+  var MV = null, TC = {}, TN = 0, MANUAL = false, LASTN = -1, ZMIN = 2, ZMAX = 18;
+  var LAY = { street: { u: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", at: "© OpenStreetMap contributors", max: 19 },
+    sat: { u: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", at: "Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community", max: 18 },
+    lab: { u: "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", at: "Labels © Esri", max: 18 } };
+  M.map = M.map || { b: "", l: true };
+  function mapAtt() { var a = []; if (M.map.b && LAY[M.map.b]) a.push(LAY[M.map.b].at); if (M.map.l) a.push(LAY.lab.at); if (!M.map.b && !a.length) a.push("State lines: US Census via us-atlas"); $("mh_at").textContent = a.join(" · "); }
+  $("mh_lb").value = M.map.b || ""; $("mh_ll").checked = !!M.map.l; mapAtt();
+  $("mh_lb").onchange = function () { M.map.b = this.value; flush(); mapAtt(); redraw(); };
+  $("mh_ll").onchange = function () { M.map.l = this.checked; flush(); mapAtt(); redraw(); };
+  /* state border lines, shared with the Spots map's cache */
+  var BD = null, BDS = 0, BDU = "https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json";
+  function topo(t) { var tf = t.transform, sc = tf ? tf.scale : [1, 1], tr = tf ? tf.translate : [0, 0], o = [];
+    (t.arcs || []).forEach(function (a) { var x = 0, y = 0, p = [], b = [180, 90, -180, -90]; a.forEach(function (q) { if (tf) { x += q[0]; y += q[1]; } else { x = q[0]; y = q[1]; } var lo = x * sc[0] + tr[0], la = y * sc[1] + tr[1]; p.push(lo, la);
+      if (lo < b[0]) b[0] = lo; if (la < b[1]) b[1] = la; if (lo > b[2]) b[2] = lo; if (la > b[3]) b[3] = la; }); o.push({ p: Float32Array.from(p), b: b }); }); return o; }
+  function bdLoad() { if (BD || BDS) return; var c = null; try { c = localStorage.getItem("hc_bd"); } catch (e) {}
+    if (c) { try { BD = topo(JSON.parse(c)); BDS = 1; return; } catch (e) {} }
+    BDS = 2; fetch(BDU).then(function (r) { if (!r.ok) throw 1; return r.text(); }).then(function (tx) { BD = topo(JSON.parse(tx)); BDS = 1; try { localStorage.setItem("hc_bd", tx); } catch (e) {} redraw(); }).catch(function () { BDS = -1; }); }
   function wx(lo, z) { return (lo + 180) / 360 * 256 * Math.pow(2, z); }
   function wy(la, z) { var R = Math.PI / 180, s = Math.min(85.05, Math.max(-85.05, la)) * R; return (1 - Math.log(Math.tan(s) + 1 / Math.cos(s)) / Math.PI) / 2 * 256 * Math.pow(2, z); }
+  function unx(x, z) { return x / (256 * Math.pow(2, z)) * 360 - 180; }
+  function uny(y, z) { var n = 256 * Math.pow(2, z); return Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI; }
   function pts() { var p = [], me = myPos(); if (me) p.push({ me: 1, la: me[0], lo: me[1] });
     var cp = curP(); Object.keys(M.nodes).forEach(function (k) { var n = M.nodes[k]; if (k !== M.me.key && (!cp || !n.p || n.p === cp) && n.lat != null && Math.abs(n.lat) <= 85) p.push({ k: k, la: n.lat, lo: n.lon, n: n }); }); return p; }
   function fit() { var p = pts(), c = $("mh_map"), W = c.width, H = c.height; if (!p.length) { MV = { la: 39, lo: -96, z: 3 }; return; }
     var la1 = 90, la2 = -90, lo1 = 180, lo2 = -180; p.forEach(function (q) { la1 = Math.min(la1, q.la); la2 = Math.max(la2, q.la); lo1 = Math.min(lo1, q.lo); lo2 = Math.max(lo2, q.lo); });
-    var z = 15; while (z > 2 && (wx(lo2, z) - wx(lo1, z) > W * 0.7 || wy(la1, z) - wy(la2, z) > H * 0.66)) z--;
+    var z = 15; while (z > ZMIN && (wx(lo2, z) - wx(lo1, z) > W * 0.7 || wy(la1, z) - wy(la2, z) > H * 0.66)) z--;
     MV = { la: (la1 + la2) / 2, lo: (lo1 + lo2) / 2, z: Math.min(z, p.length === 1 ? 11 : 15) }; }
   function centerOn(k) { var n = M.nodes[k]; if (n && n.lat != null) { if (!MV) fit(); MANUAL = true; MV.la = n.lat; MV.lo = n.lon; } }
-  function tile(z, x, y) { var n = Math.pow(2, z); x = ((x % n) + n) % n; if (y < 0 || y >= n) return null; var key = z + "/" + x + "/" + y, t = TC[key]; if (t) return t.ok ? t.im : null;
-    if (TN > 300) { TC = {}; TN = 0; } TN++; var im = new Image(); t = TC[key] = { im: im, ok: false }; im.onload = function () { t.ok = true; redraw(); };
-    im.src = "https://tile.openstreetmap.org/" + key + ".png"; return null; }
+  /* zoom to z keeping the map point under canvas pixel (px,py) still */
+  function zoomAt(px, py, z) { if (!MV) fit(); var c = $("mh_map"), W = c.width, H = c.height; z = Math.max(ZMIN, Math.min(ZMAX, z)); if (Math.abs(z - MV.z) < 1e-4) return;
+    var oz = MV.z, ox = wx(MV.lo, oz) - W / 2, oy = wy(MV.la, oz) - H / 2, lo = unx(ox + px, oz), la = uny(oy + py, oz);
+    MV.z = z; MV.lo = unx(wx(lo, z) - (px - W / 2), z); MV.la = uny(wy(la, z) - (py - H / 2), z); MANUAL = true; redraw(); }
+  function panBy(dx, dy) { if (!MV) fit(); var z = MV.z; MV.lo = unx(wx(MV.lo, z) - dx, z); MV.la = uny(wy(MV.la, z) - dy, z); MANUAL = true; redraw(); }
+  function tile(lay, z, x, y) { var n = Math.pow(2, z); x = ((x % n) + n) % n; if (y < 0 || y >= n) return null; var key = lay + "/" + z + "/" + x + "/" + y, t = TC[key]; if (t) return t.ok ? t.im : null;
+    if (TN > 400) { TC = {}; TN = 0; } TN++; var im = new Image(); t = TC[key] = { im: im, ok: false }; im.onload = function () { t.ok = true; redraw(); }; im.onerror = function () {};
+    im.src = LAY[lay].u.replace("{z}", z).replace("{x}", x).replace("{y}", y); return null; }
+  /* draw one tile layer at a fractional zoom: fetch the nearest whole zoom, scale to fit, and fill gaps from the zoom below while loading */
+  function drawTiles(x, lay, W, H) { var L = LAY[lay], tz = Math.max(0, Math.min(L.max, Math.round(MV.z))), sc = Math.pow(2, MV.z - tz), ts = 256 * sc,
+      ox = wx(MV.lo, MV.z) - W / 2, oy = wy(MV.la, MV.z) - H / 2;
+    for (var ty = Math.floor(oy / ts); ty * ts < oy + H; ty++) for (var tx = Math.floor(ox / ts); tx * ts < ox + W; tx++) {
+      var im = tile(lay, tz, tx, ty), dx = tx * ts - ox, dy = ty * ts - oy;
+      if (im) x.drawImage(im, Math.floor(dx), Math.floor(dy), Math.ceil(ts) + 1, Math.ceil(ts) + 1);
+      else if (tz > 0) { var p = TC[lay + "/" + (tz - 1) + "/" + (((tx >> 1) % Math.pow(2, tz - 1)) + Math.pow(2, tz - 1)) % Math.pow(2, tz - 1) + "/" + (ty >> 1)];
+        if (p && p.ok) x.drawImage(p.im, (tx & 1) * 128, (ty & 1) * 128, 128, 128, Math.floor(dx), Math.floor(dy), Math.ceil(ts) + 1, Math.ceil(ts) + 1); } } }
+  function drawBorders(x, W, H) { if (!BD) { bdLoad(); return; } var z = MV.z, ox = wx(MV.lo, z) - W / 2, oy = wy(MV.la, z) - H / 2,
+      lo1 = unx(ox, z), lo2 = unx(ox + W, z), la2 = uny(oy, z), la1 = uny(oy + H, z);
+    x.save(); x.lineJoin = "round"; x.strokeStyle = "rgba(219,229,240,.55)"; x.lineWidth = 2.2;
+    BD.forEach(function (a) { var b = a.b; if (b[2] < lo1 || b[0] > lo2 || b[3] < la1 || b[1] > la2) return; var p = a.p; x.beginPath();
+      for (var i = 0; i < p.length; i += 2) { var X = wx(p[i], z) - ox, Y = wy(p[i + 1], z) - oy; if (i) x.lineTo(X, Y); else x.moveTo(X, Y); } x.stroke(); });
+    x.restore(); }
   function drawMap() {
     var c = $("mh_map"); if (!c || c.offsetParent === null) return; var x = c.getContext("2d"), W = c.width, H = c.height, np = pts().length; if (!MV || (!MANUAL && np !== LASTN)) { fit(); LASTN = np; }
-    var z = MV.z, cx = wx(MV.lo, z), cy = wy(MV.la, z), ox = cx - W / 2, oy = cy - H / 2;
+    var z = MV.z, ox = wx(MV.lo, z) - W / 2, oy = wy(MV.la, z) - H / 2, base = M.map.b && LAY[M.map.b] ? M.map.b : "";
     x.fillStyle = "#172233"; x.fillRect(0, 0, W, H);
-    for (var ty = Math.floor(oy / 256); ty * 256 < oy + H; ty++) for (var tx = Math.floor(ox / 256); tx * 256 < ox + W; tx++) { var im = tile(z, tx, ty); if (im) x.drawImage(im, tx * 256 - ox, ty * 256 - oy); }
-    x.fillStyle = "rgba(10,16,28,.28)"; x.fillRect(0, 0, W, H);
+    if (base) { drawTiles(x, base, W, H); if (base === "street") { x.fillStyle = "rgba(10,16,28,.28)"; x.fillRect(0, 0, W, H); } }
+    else drawBorders(x, W, H);
+    if (M.map.l) drawTiles(x, "lab", W, H);
     var P = pts(), me = P.filter(function (p) { return p.me; })[0];
     x.font = "bold 30px system-ui,sans-serif"; x.textBaseline = "middle";
     P.forEach(function (p) { var px = wx(p.lo, z) - ox, py = wy(p.la, z) - oy; if (px < -40 || py < -40 || px > W + 40 || py > H + 40) return;
@@ -466,23 +510,38 @@
       x.lineWidth = 4; x.strokeStyle = "#10202f"; x.stroke();
       var lb = p.me ? "You" : (p.n.short || p.n.name || "").slice(0, 10); if (lb) { var lx = px + r + 6 + x.measureText(lb).width > W - 70 ? px - r - 6 - x.measureText(lb).width : px + r + 6; x.lineWidth = 6; x.strokeStyle = "rgba(0,0,0,.75)"; x.strokeText(lb, lx, py); x.fillStyle = "#fff"; x.fillText(lb, lx, py); } });
     if (!P.length) { x.fillStyle = "#cfd8e6"; x.font = "30px system-ui,sans-serif"; x.textAlign = "center"; x.fillText("Stations that share their position show up here.", W / 2, H / 2); x.textAlign = "start"; }
+    $("mh_zi").disabled = MV.z >= ZMAX - 0.01; $("mh_zo").disabled = MV.z <= ZMIN + 0.01;
   }
-  $("mh_zi").onclick = function () { MANUAL = true; if (!MV) fit(); MV.z = Math.min(17, MV.z + 1); redraw(); };
-  $("mh_zo").onclick = function () { MANUAL = true; if (!MV) fit(); MV.z = Math.max(2, MV.z - 1); redraw(); };
+  function midZoom(d) { var c = $("mh_map"); zoomAt(c.width / 2, c.height / 2, Math.round((MV ? MV.z : 3) + d)); }
+  $("mh_zi").onclick = function () { if (!MV) fit(); midZoom(1); };
+  $("mh_zo").onclick = function () { if (!MV) fit(); midZoom(-1); };
   $("mh_zf").onclick = function () { SEL = null; MANUAL = false; fit(); redraw(); };
-  (function () { var c = $("mh_map"), drag = null, moved = false;
-    c.addEventListener("pointerdown", function (e) { drag = { x: e.clientX, y: e.clientY }; moved = false; c.setPointerCapture(e.pointerId); });
-    c.addEventListener("pointermove", function (e) { if (!drag || !MV) return; var k = c.width / c.getBoundingClientRect().width, dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k; if (Math.abs(dx) + Math.abs(dy) < 4 && !moved) return; moved = true; MANUAL = true;
-      var z = MV.z, px = wx(MV.lo, z) - dx, py = wy(MV.la, z) - dy, n = 256 * Math.pow(2, z); MV.lo = px / n * 360 - 180; MV.la = Math.atan(Math.sinh(Math.PI * (1 - 2 * py / n))) * 180 / Math.PI; drag = { x: e.clientX, y: e.clientY }; redraw(); });
-    c.addEventListener("pointerup", function (e) { if (!drag) return; drag = null; if (moved || !MV) return; var r = c.getBoundingClientRect(), k = c.width / r.width, mx = (e.clientX - r.left) * k, my = (e.clientY - r.top) * k, z = MV.z, ox = wx(MV.lo, z) - c.width / 2, oy = wy(MV.la, z) - c.height / 2, best = null, bd = 30 * 30;
-      pts().forEach(function (p) { if (p.me) return; var dx = wx(p.lo, z) - ox - mx, dy = wy(p.la, z) - oy - my, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = p.k; } });
-      SEL = best; redraw(); if (best) { var row = document.querySelector('#mh_nl [data-nk="' + best.replace(/"/g, "") + '"]'); if (row) row.scrollIntoView({ block: "nearest" }); } }); })();
+  (function () { var c = $("mh_map"), P = {}, moved = false, lastTap = 0, pinch = null;
+    function cpt(e) { var r = c.getBoundingClientRect(), k = c.width / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; }
+    function two() { var ids = Object.keys(P); return ids.length >= 2 ? [P[ids[0]], P[ids[1]]] : null; }
+    function pinfo(t) { return { d: Math.hypot(t[0][0] - t[1][0], t[0][1] - t[1][1]) || 1, m: [(t[0][0] + t[1][0]) / 2, (t[0][1] + t[1][1]) / 2] }; }
+    c.addEventListener("wheel", function (e) { e.preventDefault(); if (!MV) fit(); var q = cpt(e), dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      zoomAt(q[0], q[1], MV.z - Math.max(-1, Math.min(1, dy * 0.0025))); }, { passive: false });
+    c.addEventListener("dblclick", function (e) { e.preventDefault(); var q = cpt(e); if (!MV) fit(); zoomAt(q[0], q[1], Math.round(MV.z) + (e.shiftKey ? -1 : 1)); });
+    c.addEventListener("pointerdown", function (e) { P[e.pointerId] = cpt(e); try { c.setPointerCapture(e.pointerId); } catch (x) {} c.style.cursor = "grabbing";
+      var t = two(); if (t) { pinch = pinfo(t); moved = true; } else moved = false; });
+    c.addEventListener("pointermove", function (e) { if (!P[e.pointerId] || !MV) return; var q = cpt(e), o = P[e.pointerId];
+      var t = two(); if (t && pinch) { P[e.pointerId] = q; var ni = pinfo(two()); zoomAt(ni.m[0], ni.m[1], MV.z + Math.log(ni.d / pinch.d) / Math.LN2); panBy(ni.m[0] - pinch.m[0], ni.m[1] - pinch.m[1]); pinch = ni; return; }
+      var dx = q[0] - o[0], dy = q[1] - o[1]; if (!moved && Math.abs(dx) + Math.abs(dy) < 8) return; moved = true; P[e.pointerId] = q; panBy(dx, dy); });
+    function end(e) { if (!P[e.pointerId]) return; var q = cpt(e); delete P[e.pointerId]; c.style.cursor = "grab";
+      if (Object.keys(P).length) { pinch = null; return; } if (pinch) { pinch = null; return; }
+      if (moved || !MV || e.type === "pointercancel") return;
+      var tnow = Date.now(); if (e.pointerType !== "mouse" && tnow - lastTap < 320) { lastTap = 0; zoomAt(q[0], q[1], Math.round(MV.z) + 1); return; } lastTap = tnow;
+      var z = MV.z, ox = wx(MV.lo, z) - c.width / 2, oy = wy(MV.la, z) - c.height / 2, best = null, bd = 34 * 34;
+      pts().forEach(function (p) { if (p.me) return; var dx = wx(p.lo, z) - ox - q[0], dy = wy(p.la, z) - oy - q[1], d = dx * dx + dy * dy; if (d < bd) { bd = d; best = p.k; } });
+      SEL = best; redraw(); if (best) { var row = document.querySelector('#mh_nl [data-nk="' + best.replace(/"/g, "") + '"]'); if (row) row.scrollIntoView({ block: "nearest" }); } }
+    c.addEventListener("pointerup", end); c.addEventListener("pointercancel", end); })();
 
   fillSpot(false); status(noApi ? "Needs Chrome or Edge" : "Not connected");
   setInterval(function () { if (D.tab === "mh") redraw(); }, 30000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && D.tab === "mh") redraw(); });
   window.addEventListener("beforeunload", function () { if (LINK) LINK.close(); });
   window.MH = { enter: function () { if (!$("ms_f").value) fillSpot(false); M.unread = 0; persist(); redraw(); }, leave: function () {}, badge: badge,
-    _test: { MT: MT, MC: MC, M: function () { return M; }, link: function (l) { LINK = l; redraw(); }, pdec: pdec, pB: pB, pU: pU, pX: pX, send: send } };
+    _test: { MT: MT, MC: MC, M: function () { return M; }, mv: function () { return MV; }, geo: { wx: wx, wy: wy }, link: function (l) { LINK = l; redraw(); }, pdec: pdec, pB: pB, pU: pU, pX: pX, send: send } };
   badge();
 })();

@@ -1,0 +1,28 @@
+Zulu Shack Combo 1.19.0
+
+WHAT'S NEW
+Mesh map upgrades (Messages > Mesh > Mesh stations):
+- Zoom with the mouse wheel. The map zooms in around the spot under your pointer.
+- Pinch to zoom on a phone or tablet. Drag with one finger to move the map.
+- Double-click (or double-tap on a phone) to zoom in. Shift + double-click zooms out.
+- Map styles, the same as on the Spots map:
+  Simple - dark map with state lines (works offline once loaded),
+  Street - OpenStreetMap,
+  Satellite - aerial imagery.
+- "Borders & names" adds county and state lines and town names on top of any style.
+- Your map choice is remembered.
+- Also: mesh settings now save right away if you close the page.
+
+FILES CHANGED
+- mesh.js
+- index.html
+- sw.js
+- README.md
+- RELEASE-1.19.0.txt (new)
+
+HOW TO INSTALL
+1. On github.com, open the zulu-shack-combo repo.
+2. Add file > Upload files. Drag in mesh.js, sw.js, README.md and RELEASE-1.19.0.txt.
+   Commit changes.
+3. Upload index.html last, then commit.
+4. Open the app. When the banner says a new version is ready, tap Update now.

@@ -16,7 +16,7 @@ Live site: https://kf5wzd.github.io/zulu-shack-combo/
 | `tx.js` | Radio tab: VFO and waterfall, CAT control, and Morse sending as an audio tone plus CAT push-to-talk (desktop Chrome/Edge only). |
 | `modem.js` | Data-mode modem engine: PSK31/63/125 (BPSK and QPSK) and RTTY, matching FLDIGI's on-air formats. No screen code. |
 | `data.js` | Data tab: waterfall, click-to-tune, receive text, macros and sending (uses the radio connection from `tx.js`). |
-| `mesh.js` | Mesh tab: Meshtastic and MeshCore radios over USB or Bluetooth (chat, stations map and list, spot yourself, log mesh contacts). Chrome/Edge on a computer, or Chrome on Android. |
+| `mesh.js` | Mesh tab: Meshtastic and MeshCore radios over USB or Bluetooth (chat, stations map with Simple/Street/Satellite layers and wheel or pinch zoom, station list, spot yourself, log mesh contacts). Chrome/Edge on a computer, or Chrome on Android. |
 | `nav.js` | Grouped tab bar, first-run feature chooser, Features card and text size. |
 | `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` | Install-to-home-screen files. Rarely change. |
 | `fieldtext/` | Msgs tab (text messaging over radio audio): `index.html`, `app.js`, `styles.css`. |
