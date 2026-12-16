@@ -16,13 +16,14 @@ Live site: https://kf5wzd.github.io/zulu-shack-combo/
 | `tx.js` | Radio tab: VFO and waterfall, CAT control, and Morse sending as an audio tone plus CAT push-to-talk (desktop Chrome/Edge only). |
 | `modem.js` | Data-mode modem engine: PSK31/63/125 (BPSK and QPSK) and RTTY, matching FLDIGI's on-air formats. No screen code. |
 | `data.js` | Data tab: waterfall, click-to-tune, receive text, macros and sending (uses the radio connection from `tx.js`). |
+| `mesh.js` | Mesh tab: Meshtastic and MeshCore radios over USB or Bluetooth (chat, stations map and list, spot yourself, log mesh contacts). Chrome/Edge on a computer, or Chrome on Android. |
 | `nav.js` | Grouped tab bar, first-run feature chooser, Features card and text size. |
 | `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` | Install-to-home-screen files. Rarely change. |
 | `fieldtext/` | Msgs tab (text messaging over radio audio): `index.html`, `app.js`, `styles.css`. |
 | `README.md` | This file. |
 
 ## Tabs
-Shown as groups: Home, Spots, Log (Logbook, Activate, Parks), Sky (Satellites, Planes), Code (Decoder, Practice, Radio, Data), More. New users choose Simple or Everything on first sign-in; this can be changed in More > Features. Each screen has a short help note (first visit) and a ? Help button. Messages is greyed out until it is ready (developer preview: add `?msgs=on` to the web address).
+Shown as groups: Home, Spots, Log (Logbook, Activate, Parks), Sky (Satellites, Planes), Code (Decoder, Practice, Radio, Data), Messages (Mesh), More. New users choose Simple or Everything on first sign-in; this can be changed in More > Features. Each screen has a short help note (first visit) and a ? Help button. Messages is greyed out until it is ready (developer preview: add `?msgs=on` to the web address).
 
 ## Updating
 1. Each release lists which files changed. Upload only those, replacing the old ones.

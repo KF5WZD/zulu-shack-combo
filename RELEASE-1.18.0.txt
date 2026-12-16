@@ -1,0 +1,39 @@
+Zulu Shack Combo 1.18.0
+
+WHAT'S NEW
+New Mesh tab (under Messages) for mesh radios.
+- Works with any Meshtastic radio (T-Echo, Heltec, RAK WisBlock, T-Beam, T-Deck, Station G2,
+  SenseCAP and others), and with MeshCore radios running Companion firmware.
+- Connect by USB cable or Bluetooth. "Radio type: Find it for me" works out which kind of radio it is.
+- Chat on your radio's channels, and send direct messages to one station. You can see when a
+  message was relayed or delivered.
+- Mesh stations: a map and a list of the stations your radio hears, with distance and direction
+  from you, signal (SNR), hops, battery and when each was last heard.
+- Spot yourself over the mesh: one tap sends something like
+  "KF5WZD on the air 14.062 MHz CW POTA US-1234" to a mesh channel. It fills in from your current
+  park activation. Handy in a park with no cell service.
+- Log mesh contacts: tap Log on a station to open the logbook with their callsign and a note
+  filled in. Tap Log on a spot someone posted on the mesh (like "W5XYZ 7.074 FT8") to log that
+  station with its frequency and mode.
+- New messages show a note and a count on the Messages button while you are on another tab.
+
+Turn it on in More > Features > Mesh radio.
+Needs Chrome or Edge on a computer (USB or Bluetooth), or Chrome on Android (Bluetooth).
+iPhone and iPad browsers cannot connect to radios.
+A radio talks to one app at a time: close the Meshtastic or MeshCore phone app (or its web page)
+before connecting here.
+
+FILES CHANGED
+- mesh.js (new)
+- index.html
+- nav.js
+- sw.js
+- README.md
+- RELEASE-1.18.0.txt (new)
+
+HOW TO INSTALL
+1. On github.com, open the zulu-shack-combo repo.
+2. Add file > Upload files. Drag in mesh.js, nav.js, sw.js, README.md and RELEASE-1.18.0.txt.
+   Commit changes.
+3. Upload index.html last, then commit.
+4. Open the app. When the banner says a new version is ready, tap Update now.
