@@ -174,7 +174,7 @@ function renderChooser(){
 var HELP={
  main:["Home","This is your starting page. It shows the time in UTC (the time hams use in their logs), today's date, and the weather where you are. Nothing here needs setting up."],
  prop:["Spots and maps","This shows who is on the air right now. Tap a station to see the details, and tap it again to log the contact. Below that you will find band conditions, a map of day and night, and the beam heading to point an antenna at a station."],
- log:["Logbook","Your list of contacts. Tap Add to log a new one, or tap a contact to change it. Use Export to save a copy of your log to keep safe. Your log stays on this device."],
+ log:["Logbook","Your list of contacts. Tap Add to log a new one, or tap a contact to change it. Use Export to save a copy of your log to keep safe. Your log is saved on this device. Turn on Sync across devices (below) to see the same log on your phone and computer."],
  act:["Activate a park","Use this when you are operating from a park for Parks on the Air. It keeps a clock, tracks the contacts you need for a valid activation, and helps with your park log."],
  park:["Parks near you","A list of Parks on the Air parks close to where you are. Tap one to see its details."],
  sat:["Satellites","Shows when amateur radio satellites pass over you, and where they are right now. Times are for your location."],

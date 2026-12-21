@@ -1,0 +1,53 @@
+Zulu Shack Combo 1.20.0
+=======================
+
+WHAT'S NEW
+Sync across devices. Log a contact on your phone in the field, then open the app on
+your computer at home and the contact is already there. Your logbook (adds, edits,
+deletes, exported marks) and your POTA activations sync. Changes made with no signal
+are kept on the device and sent when it is back online. Settings such as your
+location stay separate on each device.
+
+Find it on the Log tab, in the new "Sync across devices" card.
+
+FILES CHANGED
+  index.html   (upload last)
+  nav.js       (Log tab help text)
+  sw.js        (new cache version)
+  README.md
+NEW, NOT FOR GITHUB
+  sync-worker.js   goes in your Cloudflare account, like aircraft-relay.js
+
+INSTALL THE APP UPDATE
+1. github.com > kf5wzd/zulu-shack-combo > Add file > Upload files.
+2. Drag in nav.js, sw.js and README.md, then index.html last. Commit changes.
+3. Open the app on each device and tap Update now in the banner.
+
+SET UP YOUR SYNC SERVER (once, about 5 minutes, free)
+1. Cloudflare dashboard > Storage & Databases > D1 > Create database. Name: zulu-sync.
+2. Workers & Pages > Create > Worker. Name: zulu-sync. Deploy, then Edit code.
+   Delete the sample code, paste in all of sync-worker.js, and Deploy.
+3. In the Worker: Settings > Bindings > Add > D1 database.
+   Variable name: DB   Database: zulu-sync   Save.
+4. Recommended: Settings > Variables and Secrets > Add. Type: Text.
+   Name: ALLOWED   Value: KF5WZD
+   This stops anyone else from using your Worker. For several calls, separate them with commas.
+5. Copy the Worker address shown at the top, like https://zulu-sync.yourname.workers.dev
+   Opening it in a browser should show {"ok":true,"app":"zulu-shack-sync"...}
+
+TURN SYNC ON
+1. On your phone: Log tab > Sync across devices. Paste the Worker address, choose a
+   sync passphrase (8+ characters), tap Turn on sync. The first device makes your account.
+2. On your computer: the same address and the same passphrase. Contacts already on both
+   devices are matched up, so you won't get duplicates.
+3. From then on it syncs by itself: a moment after each change, when the app opens,
+   once a minute while it's open, and when you come back online. Sync now forces it.
+
+GOOD TO KNOW
+- Your callsign is the account name. The passphrase is never sent or stored; the app
+  sends a key made from it, and the Worker keeps only a hash of that key.
+- Forgot the passphrase? Cloudflare > D1 > zulu-sync > Console, run
+    DELETE FROM accts WHERE call='KF5WZD';
+  then turn sync on again with a new passphrase. Your synced contacts are kept.
+- If the same contact is edited on two devices before they sync, the newest edit wins.
+- Keep exporting an .adi now and then as a backup.

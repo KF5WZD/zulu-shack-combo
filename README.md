@@ -22,6 +22,9 @@ Live site: https://kf5wzd.github.io/zulu-shack-combo/
 | `fieldtext/` | Msgs tab (text messaging over radio audio): `index.html`, `app.js`, `styles.css`. |
 | `README.md` | This file. |
 
+## Sync across devices
+Log tab > Sync across devices keeps your logbook and POTA activations the same on every phone and computer you turn it on for. It needs your own free sync server: `sync-worker.js` on Cloudflare with a D1 database (steps are at the top of that file). Your callsign is the account and you choose a sync passphrase. Changes made offline are kept and sent when you are back online. Settings such as your location stay separate on each device.
+
 ## Tabs
 Shown as groups: Home, Spots, Log (Logbook, Activate, Parks), Sky (Satellites, Planes), Code (Decoder, Practice, Radio, Data), Messages (Mesh), More. New users choose Simple or Everything on first sign-in; this can be changed in More > Features. Each screen has a short help note (first visit) and a ? Help button. Messages is greyed out until it is ready (developer preview: add `?msgs=on` to the web address).
 
@@ -32,3 +35,5 @@ Shown as groups: Home, Spots, Log (Logbook, Activate, Parks), Sky (Satellites, P
 
 ## Not in the repo
 `aircraft-relay.js` is the Cloudflare Worker code behind the Planes tab. It lives in your Cloudflare account, so keep a copy somewhere safe but do not upload it to GitHub Pages.
+
+`sync-worker.js` is the Cloudflare Worker for Sync across devices. It also lives in your Cloudflare account, not in the repo.
